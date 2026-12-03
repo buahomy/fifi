@@ -184,6 +184,8 @@
     .chip-pg.rejected { text-decoration: line-through; }
     .chip-pg:disabled { cursor: default; }
     .pdf-hint { font-size: 0.72rem; color: var(--muted); margin-top: 0.45rem; }
+    .opt-check { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.75rem; font-size: 0.82rem; color: var(--muted); cursor: pointer; }
+    .opt-check input { accent-color: var(--accent); }
     .pdf-err { font-size: 0.75rem; color: #fca5a5; margin-top: 0.2rem; }
     .rv { color: #fbbf24; font-weight: 600; }
     .review-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border: 1px solid rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.08); color: #fde68a; border-radius: 8px; padding: 0.65rem 0.85rem; margin-bottom: 1rem; font-size: 0.82rem; }
@@ -274,8 +276,10 @@
       <div class="actions">
         <button type="button" class="btn btn-primary" id="extract-btn" disabled>Extract data</button>
         <button type="button" class="btn btn-secondary" id="download-btn" disabled>Download CSV</button>
-        <button type="button" class="btn btn-secondary" id="clear-btn" disabled>Clear</button>
+        <button type="button" class="btn btn-secondary hidden" id="download-comms-btn">Download radio channels CSV</button>
+        <button type="button" class="btn btn-secondary" id="clear-btn" disabled title="Remove every file and row from this page, to start a fresh CSV">Clear all</button>
       </div>
+      <label class="opt-check"><input type="checkbox" id="split-comms"> Put radio channels (communications rows) in a separate CSV</label>
     </div>
 
     <div class="card hidden" id="results-card">
@@ -619,7 +623,7 @@
           <div class="pdf-head"><span class="file-name">📄 ${esc(item.file.name)}</span>${rm}</div>
           <div class="pdf-sum">${total} page${total === 1 ? '' : 's'} · <b>${found} ICS-204 found</b> · ${chosen} selected${saving}${done.length ? ` · ✓ ${rows} rows` : ''}${review ? ` · <b class="rv">⚠ ${review} to review</b>` : ''}</div>
           <div class="pages">${chips}</div>
-          <div class="pdf-hint">${chosen ? 'Orange pages will be read. Grey pages are skipped and never sent. Click a page to include or skip it.' : 'No ICS-204 pages found. Click a page number to include it anyway.'}</div>
+          <div class="pdf-hint">${chosen ? 'Orange pages will be read. Grey pages are skipped and never sent. Dashed yellow pages couldn\'t be identified (often a scan with an unreadable header) and are skipped too. Click any page to include or skip it.' : 'No ICS-204 pages found. Click a page number to include it anyway.'}</div>
           ${item.pages.filter(p => p.state === 'failed' || p.state === 'rejected').map(p => `<div class="pdf-err">Page ${p.num}: ${esc(p.message)}</div>`).join('')}
         </div>`;
     }
@@ -633,6 +637,11 @@
         : analyzing ? 'Finding ICS-204 pages…'
         : pending ? `Extract data (${pending} page${pending === 1 ? '' : 's'})` : 'Extract data';
       $('download-btn').disabled = busy || allRows().length === 0;
+      const split = $('split-comms')?.checked, commRows = allRows().filter(r => r.status === 'COMMUNICATION').length;
+      $('download-btn').textContent = split ? 'Download assignments CSV' : 'Download CSV';
+      $('download-comms-btn').classList.toggle('hidden', !split);
+      $('download-comms-btn').disabled = busy || !commRows;
+      $('download-comms-btn').textContent = `Download radio channels CSV${commRows ? ` (${commRows})` : ''}`;
       $('clear-btn').disabled = busy || items.length === 0;
       $('file-list').innerHTML = items.map(itemHtml).join('');
     }
@@ -643,26 +652,26 @@
     function renderResults() {
       const all = allRows();
       if (!all.length) { $('results-card').classList.add('hidden'); return; }
-      const rows = reviewOnly ? all.filter(r => r.needs_review === 'YES') : all;
+      const rows = reviewOnly ? all.filter(r => r.review_needed === 'Y') : all;
       const baseCols = COLUMNS.length ? COLUMNS : Object.keys(all[0]);
       // While reviewing, bring the "what's unclear" columns next to the values they describe.
       const front = ['source_file', 'review_note', 'legibility', 'resource_designator', 'resource_leader', 'num_persons', 'comm_channel'];
       const cols = reviewOnly ? [...front, ...baseCols.filter(c => !front.includes(c))] : baseCols;
       $('preview-head').innerHTML = '<tr>' + cols.map(c => `<th>${esc(c.replace(/_/g, ' '))}</th>`).join('') + '</tr>';
-      $('preview-body').innerHTML = rows.map(row => `<tr class="${row.needs_review === 'YES' ? 'review' : ''}">` + cols.map(c => {
+      $('preview-body').innerHTML = rows.map(row => `<tr class="${row.review_needed === 'Y' ? 'review' : ''}">` + cols.map(c => {
         const val = row[c] ?? '';
         if (c === 'status' && val) return `<td><span class="status-badge status-${esc(val)}">${esc(val)}</span></td>`;
-        if (c === 'needs_review' && val) return '<td><span class="status-badge status-REVIEW">REVIEW</span></td>';
+        if (c === 'review_needed') return val === 'Y' ? '<td><span class="status-badge status-REVIEW">Y · REVIEW</span></td>' : `<td>${esc(val)}</td>`;
         if (c === 'legibility' && val && val !== 'clear') return `<td><span class="leg leg-${esc(val)}">${esc(val)}</span></td>`;
         return `<td title="${esc(val)}">${esc(val)}</td>`;
       }).join('') + '</tr>').join('');
       const count = s => all.filter(r => r.status === s).length;
-      const review = all.filter(r => r.needs_review === 'YES').length;
+      const review = all.filter(r => r.review_needed === 'Y').length;
       const unclearForms = new Set(all.filter(r => r.form_review_note).map(r => r.source_file)).size;
       $('stats').innerHTML = `
         <div><div class="stat-value">${allPages().filter(p => p.state === 'done').length}</div><div class="stat-label">Pages read</div></div>
         <div><div class="stat-value">${all.length}</div><div class="stat-label">Rows</div></div>
-        <div><div class="stat-value">${count('CRITICAL') + count('NO_PERSONNEL')}</div><div class="stat-label">Understaffed resources</div></div>
+        <div><div class="stat-value">${count('CRITICAL') + count('NO_PERSONNEL')}</div><div class="stat-label" title="Resources listed with 0 or 1 person (status NO_PERSONNEL or CRITICAL). Many resources normally have one person, such as overhead, a dozer or a single specialist, so treat this as a list to check, not a staffing gap.">Resources with 0–1 person ⓘ</div></div>
         <div><div class="stat-value" style="color:${review ? '#fbbf24' : 'inherit'}">${review}</div><div class="stat-label">Rows to review</div></div>`;
       const bar = $('review-bar');
       bar.classList.toggle('hidden', !review && !unclearForms);
@@ -746,7 +755,7 @@
         if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
         page.rows = (data.rows || []).map(r => ({ ...r, source_file: sourceName }));
         page.usage = data.usage || null;
-        page.review = data.needs_review || 0;
+        page.review = data.review_needed || 0;
         page.state = 'done';
       } catch (err) {
         page.state = 'failed';
@@ -768,7 +777,7 @@
       const pages = allPages();
       const failed = pages.filter(p => p.state === 'failed').length;
       const rejected = pages.filter(p => p.state === 'rejected').length;
-      const review = allRows().filter(r => r.needs_review === 'YES').length;
+      const review = allRows().filter(r => r.review_needed === 'Y').length;
       const problems = [];
       if (failed) problems.push(`${failed} page(s) failed. See the file list, then press Extract data to retry only those.`);
       if (rejected) problems.push(`${rejected} page(s) turned out not to be ICS-204s and were skipped.`);
@@ -807,8 +816,8 @@
     }
 
     // ---- CSV download (built in the browser) ----
-    function toCsv(rows) {
-      const cols = COLUMNS.length ? COLUMNS : Object.keys(rows[0]);
+    function toCsv(rows, cols) {
+      cols = cols || (COLUMNS.length ? COLUMNS : Object.keys(rows[0]));
       const cell = v => {
         let s = String(v ?? '');
         if (/^[=+\-@]/.test(s)) s = "'" + s;   // stop spreadsheet formula injection
@@ -817,18 +826,44 @@
       return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
     }
 
-    $('download-btn').addEventListener('click', () => {
-      const rows = allRows();
-      if (!rows.length) return;
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '').replace(/(\d{8})/, '$1_');
-      const blob = new Blob(['﻿' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
+    // Name the CSV after what was uploaded: "AA Mukluk 8.21.2026_extracted.csv" (or "…_and_2_more_extracted.csv").
+    function csvBaseName() {
+      const names = items.filter(i => i.pages.some(p => p.rows.length)).map(i => i.file.name.replace(/\.[^.]+$/, ''));
+      const clean = s => s.replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 80) || 'ics204';
+      if (!names.length) return 'ics204';
+      return clean(names[0]) + (names.length > 1 ? `_and_${names.length - 1}_more` : '');
+    }
+
+    function saveCsv(rows, filename, cols) {
+      const blob = new Blob(['﻿' + toCsv(rows, cols)], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const a = Object.assign(document.createElement('a'), { href: url, download: `ics204_extracted_${stamp}.csv` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: filename });
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    $('download-btn').addEventListener('click', () => {
+      const rows = allRows();
+      if (!rows.length) return;
+      const base = csvBaseName();
+      const all = COLUMNS.length ? COLUMNS : Object.keys(rows[0]);
+      if (!$('split-comms').checked) return saveCsv(rows, `${base}_extracted.csv`, all);
+      // Two files: assignments (no comm_* columns) and radio channels (only the columns that matter for comms).
+      const isComm = r => r.status === 'COMMUNICATION';
+      const assignCols = all.filter(c => !c.startsWith('comm_'));
+      saveCsv(rows.filter(r => !isComm(r)), `${base}_extracted.csv`, assignCols);
     });
+
+    // Browsers block a second automatic download, so the radio-channel file gets its own button.
+    const COMM_COLS = () => ['source_file', 'review_needed', 'review_note', 'incident_name', 'operational_period', 'division_group',
+      ...(COLUMNS.length ? COLUMNS : []).filter(c => c.startsWith('comm_')), 'legibility'];
+    $('download-comms-btn').addEventListener('click', () => {
+      const comms = allRows().filter(r => r.status === 'COMMUNICATION');
+      if (comms.length) saveCsv(comms, `${csvBaseName()}_communications.csv`, COMM_COLS());
+    });
+    $('split-comms').addEventListener('change', updateUI);
 
     updateUI();
   </script>

@@ -17,6 +17,7 @@ import os
 import ssl
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from flask import Flask, Request, jsonify, request, send_from_directory
@@ -111,14 +112,17 @@ def ops_page():
     return send_from_directory(PUBLIC, "ops.html")
 
 
-# NASA FIRMS satellite hotspots: VIIRS on NOAA-20 and NOAA-21, trailing 24 h, US + Hawaii.
-# These public keyless CSVs don't allow browser cross-origin requests, so the server relays
-# them in compact form. (Suomi NPP is left out: NASA stopped delivering it on 2026-11-02.)
+# NASA FIRMS satellite hotspots: VIIRS on NOAA-20 and NOAA-21, trailing 24 h, for the lower 48 +
+# Hawaii, Alaska and Canada. These public keyless CSVs don't allow browser cross-origin requests, so
+# the server relays them in compact form. (Suomi NPP is left out: NASA stopped delivering it on 2026-11-02.)
 FIRMS_BASE = "https://firms.modaps.eosdis.nasa.gov/data/active_fire"
-FIRMS_SOURCES = {
-    "NOAA-20": f"{FIRMS_BASE}/noaa-20-viirs-c2/csv/J1_VIIRS_C2_USA_contiguous_and_Hawaii_24h.csv",
-    "NOAA-21": f"{FIRMS_BASE}/noaa-21-viirs-c2/csv/J2_VIIRS_C2_USA_contiguous_and_Hawaii_24h.csv",
-}
+FIRMS_REGIONS = {"USA_contiguous_and_Hawaii": "Lower 48 + Hawaii", "Alaska": "Alaska", "Canada": "Canada"}
+FIRMS_SATELLITES = {"NOAA-20": ("noaa-20-viirs-c2", "J1"), "NOAA-21": ("noaa-21-viirs-c2", "J2")}
+FIRMS_SOURCES = [
+    (sat, label, f"{FIRMS_BASE}/{folder}/csv/{prefix}_VIIRS_C2_{region}_24h.csv")
+    for sat, (folder, prefix) in FIRMS_SATELLITES.items()
+    for region, label in FIRMS_REGIONS.items()
+]
 HOTSPOT_TTL_S = 900
 _hotspot_cache = {"at": 0.0, "body": None}
 
@@ -129,15 +133,22 @@ except ImportError:
     _SSL = ssl.create_default_context()
 
 
+def _download(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "fifi-ics204"})
+        with urllib.request.urlopen(req, timeout=20, context=_SSL) as resp:
+            return resp.read(32 * 1024 * 1024).decode("utf-8", "replace")
+    except Exception:
+        return None
+
+
 def _fetch_hotspots():
     points, sources = [], []
-    for name, url in FIRMS_SOURCES.items():
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "fifi-ics204"})
-            with urllib.request.urlopen(req, timeout=20, context=_SSL) as resp:
-                text = resp.read(32 * 1024 * 1024).decode("utf-8", "replace")
-        except Exception:
-            sources.append({"name": name, "ok": False})
+    with ThreadPoolExecutor(max_workers=len(FIRMS_SOURCES)) as pool:   # six small files, fetched together
+        texts = list(pool.map(_download, [url for _, _, url in FIRMS_SOURCES]))
+    for (name, region, _), text in zip(FIRMS_SOURCES, texts):
+        if text is None:
+            sources.append({"name": name, "region": region, "ok": False})
             continue
         count = 0
         for row in csv.DictReader(io.StringIO(text)):
@@ -152,12 +163,13 @@ def _fetch_hotspots():
                 count += 1
             except (KeyError, ValueError):
                 continue
-        sources.append({"name": name, "ok": True, "count": count})
+        sources.append({"name": name, "region": region, "ok": True, "count": count})
     if not any(s["ok"] for s in sources):
         return None
     return {
-        "source": "NASA FIRMS · VIIRS NOAA-20 + NOAA-21 · trailing 24 h",
+        "source": "NASA FIRMS · VIIRS NOAA-20 + NOAA-21 · US, Alaska, Canada · trailing 24 h",
         "fetched": int(time.time()),
+        "latest_utc": max((p[4] for p in points), default=None),   # newest detection, for "data as of"
         "sources": sources,
         "fields": ["lon", "lat", "frp_mw", "confidence", "acquired_utc", "daynight", "satellite"],
         "points": points,
@@ -248,7 +260,7 @@ def extract():
 
     rows = flatten(data, upload.filename)
     return jsonify({"rows": rows, "model": model, "usage": usage,
-                    "needs_review": sum(1 for r in rows if r.get("needs_review") == "YES"),
+                    "review_needed": sum(1 for r in rows if r.get("review_needed") == "Y"),
                     "form_review_note": rows[0].get("form_review_note", "") if rows else ""})
 
 

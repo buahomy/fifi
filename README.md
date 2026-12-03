@@ -8,9 +8,23 @@ Upload photos, scans or PDFs of ICS-204 forms (typed or handwritten). Google Gem
 
 **Built with:** Python · Flask · Google Gemini API (structured JSON output) · MapLibre GL JS · vanilla JavaScript · Vercel
 
-## Fire Ops (`/ops`)
+## Live fire map (`/ops`)
 
-A full-screen operations view of the same live data, plus the weather that drives fire behavior. Inspired by [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view). Everything is keyless.
+One map, built entirely from public, keyless feeds. It runs full-screen at `/ops`, and the landing page (`/`) embeds a compact copy of the same page (`/ops?embed`) whose headline numbers feed the hero counters, so the data loads once. Clicking a fire on the landing page shows its quick facts and a link into the full briefing.
+
+**Base layers**
+
+| Layer | Source | Notes |
+|---|---|---|
+| Incidents | NIFC WFIGS current incident locations | Sized by acres, colored by containment |
+| Perimeters | NIFC WFIGS current interagency perimeters | Simplified to ~100 m for a light payload |
+| Satellite hotspots | NASA FIRMS VIIRS, NOAA-20 + NOAA-21, trailing 24 h, lower 48 + Hawaii, Alaska and Canada | Colored by fire radiative power. Heatmap at continental zoom, points up close. Relayed by `/api/hotspots`. |
+| Your ICS-204s | Your own extractions, kept in your browser | Matched to the national feed by incident name; gold ring, a list in the side panel, and your form totals in the fire's briefing |
+| Imagery | Esri World Imagery | Optional basemap |
+
+**Filters:** wildfire / prescribed, minimum acres, state, name search, hide contained, minimum fire power (MW) and detection confidence. One filter pass drives the map, the largest-incidents list and every counter. Typing a name filters; Enter tracks the best match.
+
+**Weather, briefings and replay**
 
 | Feature | What it does | Source |
 |---|---|---|
@@ -28,23 +42,16 @@ A full-screen operations view of the same live data, plus the weather that drive
 | **24 h replay** | Scrub or play the last 24 hours of VIIRS detections; the newest 90 minutes flare as they appear | NASA FIRMS (via `/api/hotspots`) |
 | **SITREP & links** | Copy a plain-text situation report, or a link that reopens the tracked fire (`/ops#fire=<id>`) | — |
 
-Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fire · **/** search · **Esc** stop tracking.
+Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fire · **/** search · **Esc** stop tracking (or the **← All fires** button).
 
-## Live fire map
+**Making the data easy to trust** (from user feedback, Dec 2026):
+- **"Data as of" bar:** each feed chip shows when its data was last updated, in your local time: newest NIFC incident and perimeter update, the newest satellite detection, the wind model time, and when NWS alerts were checked.
+- **Honest counts with sources:** the headline numbers say **open wildfire incidents** (not yet reported 100% contained), not "fires burning", and each links to its source data. NIFC's feed keeps small and older fires until they're closed, so this runs higher than NIFC's official daily count of large fires.
+- **Legend open by default**, explaining that circles are open incidents (color = % contained, size = acres). The landing-page map shows a compact legend too.
+- **Replay bar labeled:** a time-lapse of satellite heat detections over the last 24 h, not a forecast.
+- **Coverage:** satellite heat covers the lower 48, Hawaii, Alaska and Canada; radar covers the lower 48, Alaska, Hawaii and Puerto Rico. Fire incidents, perimeters and NWS warnings are US only.
 
-The landing page (`/`) shows a live operating picture, built entirely from public, keyless feeds:
-
-| Layer | Source | Notes |
-|---|---|---|
-| Incidents | NIFC WFIGS current incident locations | Sized by acres, colored by containment. Popups show personnel, complexity, cause, behavior and estimated cost. |
-| Perimeters | NIFC WFIGS current interagency perimeters | Simplified to ~100 m for a light payload |
-| Satellite hotspots | NASA FIRMS VIIRS, NOAA-20 + NOAA-21, trailing 24 h | Colored by fire radiative power. Heatmap at continental zoom, points up close. Relayed by `/api/hotspots`. |
-| Your ICS-204s | Your own extractions, kept in your browser | Matched to the national feed by incident name; gold ring plus your form totals in the popup |
-| Imagery | Esri World Imagery | Optional basemap |
-
-Filters: wildfire / prescribed, minimum acres, state, name search, hide contained, minimum fire power (MW) and detection confidence. One filter pass drives the map, the list and every counter.
-
-The fire-power color ramp, the intensity and confidence filters, and the heatmap-to-points crossfade are adapted from the MIT-licensed [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view).
+The fire-power color ramp, the intensity and confidence filters, and the heatmap-to-points crossfade are adapted from the MIT-licensed [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view), which also inspired the wind, tracking and replay views.
 
 ## Behind the scenes: APIs and data sources
 
@@ -109,8 +116,8 @@ On a wildfire, each operational period produces an **Incident Action Plan (IAP)*
 | F6 | **Download** one combined CSV that opens cleanly in Excel or Google Sheets | `extract.html` (`toCsv`) |
 | F7 | Access with **your own Gemini key** or a **private access link** | `app.py` (`resolve_key`) |
 | F8 | **Retry only the forms that failed** | `extract.html` |
-| F9 | **Live fire map** of incidents, perimeters and satellite hotspots, with filters | `index.html`, `/api/hotspots` |
-| F10 | **Match extracted incidents** to the live map and show your form totals | `index.html` (`matchMine`) |
+| F9 | **Live fire map** of incidents, perimeters and satellite hotspots, with filters, wind, weather briefings and replay | `ops.html` (embedded on `index.html`), `/api/hotspots` |
+| F10 | **Match extracted incidents** to the live map and show your form totals | `ops.html` (`matchMine`) |
 | F11 | **Clear** your saved key and map data from the device | both pages |
 | F12 | **Whole-IAP PDFs:** find the ICS-204 pages (built-in text, or free OCR for scans), skip the rest, let the user override | `extract.html` (`analyzePdf`, `classifyPage`) |
 | F13 | **Human-review flags:** mark rows whose handwriting Gemini found uncertain or illegible, with a note; highlight and filter them | schema + `review_flags()`, `extract.html` |
@@ -167,7 +174,7 @@ fifi was built in short sprints. Each one ended with something working that coul
 | 4 | Make it safe and fast for the public: bring-your-own key, one form per request, CSV built in the browser | **Fixed 33 columns on every row**; `source_image` → `source_file`; bug fix so 0 people shows `NO_PERSONNEL` |
 | 5 | Deploy (Vercel) plus a private access link for a professor; fix model and speed | No schema change; Flash/Pro split, LOW thinking (10x faster, same output) |
 | 6 | Live fire map, landing page, security section | Map summary built from CSV rows (resources, people, understaffed) |
-| 7 | Whole-IAP PDFs, human-review flags, cost transparency | Added `needs_review`, `legibility`, `review_note`, `form_review_note` (**37 columns**) |
+| 7 | Whole-IAP PDFs, human-review flags, cost transparency | Added `review_needed`, `legibility`, `review_note`, `form_review_note` (**37 columns**) |
 
 Each sprint followed **plan → build → test with real forms → review → adjust the backlog**. Example user stories:
 - *As a planning chief, I want one row per resource, so I can sort the whole incident by staffing.*
@@ -181,7 +188,7 @@ In plain words, the app is split into three jobs:
 | Part | Job | In fifi |
 |---|---|---|
 | **Model** | The data and the rules. Knows nothing about screens. | `ics204_extractor.py` (schema, Gemini call, flattening, staffing rules), the API in `app.py`, and the outside data feeds (Gemini, NIFC, NASA FIRMS) |
-| **View** | What you see. Shows things and passes on clicks. No logic. | The HTML and CSS in `public/index.html` and `public/extract.html` (drop zone, table, map, legend) |
+| **View** | What you see. Shows things and passes on clicks. No logic. | The HTML and CSS in `public/index.html`, `public/ops.html` and `public/extract.html` (drop zone, table, map, legend) |
 | **Presenter** | The middleman. Reacts to clicks, asks the Model for data, and tells the View what to show. | The JavaScript in each page: handles uploads, calls `/api/extract`, tracks each file's state, filters the map, builds the CSV |
 
 Example: you press **Extract** (View) → the Presenter shrinks the photo and sends it to `/api/extract` → the Model reads it with Gemini and returns rows → the Presenter updates the file list and table (View).
@@ -395,7 +402,7 @@ It also runs on any host that supports Python (Render, Railway, Fly.io, Cloud Ru
 
 | Group | Columns |
 |---|---|
-| **Source** | `source_file` |
+| **Source + review** | `source_file`, `review_needed` (Y/N), `review_note`: first, so you can sort and review right in the CSV |
 | **Incident** | `incident_name`, `operational_period`, `date_from`, `date_to`, `branch`, `division_group` |
 | **Operations personnel** | `operations_chief`, `branch_director`, `div_group_supervisor`, `air_attack_supervisor` |
 | **Resource** | `resource_designator`, `resource_leader`, `num_persons`, `resource_lwd`, `drop_off`, `pick_up` |
@@ -403,24 +410,32 @@ It also runs on any host that supports Python (Render, Railway, Fly.io, Cloud Ru
 | **Communications** | `comm_function`, `comm_channel`, `comm_rx_frequency`, `comm_rx_tone`, `comm_tx_frequency`, `comm_tx_tone`, `comm_mode` |
 | **Approval** | `prepared_by`, `approved_by`, `approval_date`, `approval_time` |
 | **Analysis** | `status` |
-| **Human review** | `needs_review`, `legibility`, `review_note`, `form_review_note` |
+| **Review detail** | `legibility`, `form_review_note` |
 
 ### `status` values
 
 | Value | Meaning |
 |---|---|
 | `OK` | Resource has 2 or more personnel |
-| `CRITICAL` | Resource has exactly 1 person |
+| `CRITICAL` | Resource has exactly 1 person (often normal for overhead, dozers or single specialists, so a "check this", not a confirmed gap) |
 | `NO_PERSONNEL` | Personnel count is 0 or missing |
 | `NO_RESOURCES` | The form lists no resources |
 | `COMMUNICATION` | Row is a communications-plan entry, not a resource |
+
+### Downloading
+
+- **File name** comes from what you uploaded, e.g. `AA Mukluk 8.21.2026_extracted.csv`, or `AA Mukluk 8.21.2026_and_2_more_extracted.csv` for several files.
+- **Radio channels separately:** tick "Put radio channels in a separate CSV" to get `…_extracted.csv` (assignments, no `comm_` columns) and `…_communications.csv` (one row per channel) from two buttons. Browsers block a second automatic download, so each file has its own button.
+- **Rows add up** across every file you extract on the page. **Clear all** (or refreshing the page) starts fresh.
+- **"Resources with 0–1 person"** counts rows with status `NO_PERSONNEL` or `CRITICAL`: a list to check, not a staffing gap.
+- In the page picker, **dashed yellow pages** couldn't be identified (usually a scan with an unreadable header) and are skipped. Click one to include it.
 
 ### Human-review columns
 
 | Column | Meaning |
 |---|---|
 | `legibility` | Gemini's judgment of that row's handwriting: `clear`, `uncertain` (best reading given) or `illegible` |
-| `needs_review` | `YES` when legibility is `uncertain` or `illegible`; check the value against the paper form |
+| `review_needed` | `Y` when legibility is `uncertain` or `illegible` (check the value against the paper form), otherwise `N` |
 | `review_note` | What was unclear, e.g. `num_persons: 3 or 8, smudged` |
 | `form_review_note` | Unclear header, work-assignment or approval fields on that page (same on every row of the page) |
 
@@ -430,7 +445,7 @@ These flags are the model's **self-assessment, not a measured probability**. In 
 
 ## API
 
-`POST /api/extract` takes `multipart/form-data` with one `file`, and optionally an `X-Gemini-Key` header. It returns `{"rows": [...], "model": "...", "usage": {"calls": 1, "seconds": 9.2, "tokens_in": 1164, "tokens_out": 1167, "est_cost_usd": 0.0052}, "needs_review": 0, "form_review_note": ""}`. A page that turns out not to be an ICS-204 returns 422 with `not_ics204: true` (and its usage, since the call was made).
+`POST /api/extract` takes `multipart/form-data` with one `file`, and optionally an `X-Gemini-Key` header. It returns `{"rows": [...], "model": "...", "usage": {"calls": 1, "seconds": 9.2, "tokens_in": 1164, "tokens_out": 1167, "est_cost_usd": 0.0052}, "review_needed": 0, "form_review_note": ""}`. A page that turns out not to be an ICS-204 returns 422 with `not_ics204: true` (and its usage, since the call was made).
 
 ```bash
 curl -H "X-Gemini-Key: $GEMINI_KEY" -F "file=@form.jpg" http://localhost:8080/api/extract
@@ -440,7 +455,7 @@ Instead of `X-Gemini-Key`, a request can send `X-Access-Code` to use the owner's
 
 `GET /api/config` returns the CSV column order, the upload size limit, and whether the server key needs an access code. `POST /api/access` (with `X-Access-Code`) returns 200 if the code is valid and 401 if not.
 
-`GET /api/hotspots` returns NASA FIRMS VIIRS detections (NOAA-20 + NOAA-21, trailing 24 h, US + Hawaii) as compact arrays: `[lon, lat, frp_mw, confidence, acquired_utc, daynight, satellite]`. Cached for 15 minutes.
+`GET /api/hotspots` returns NASA FIRMS VIIRS detections (NOAA-20 + NOAA-21, trailing 24 h, lower 48 + Hawaii, Alaska and Canada) as compact arrays: `[lon, lat, frp_mw, confidence, acquired_utc, daynight, satellite]`, plus `latest_utc` (newest detection) and per-region source counts. The six files are fetched in parallel and cached for 15 minutes.
 
 ---
 
@@ -450,7 +465,8 @@ Instead of `X-Gemini-Key`, a request can send `X-Access-Code` to use the owner's
 |---|---|
 | `app.py` | The server. Serves the pages and the API (`/api/extract`, `/api/access`, `/api/config`, `/api/hotspots`). Decides which API key to use, keeps uploads in memory (`InMemoryRequest`), turns Gemini errors into friendly messages, and relays NASA satellite data with a 15-minute cache. |
 | `ics204_extractor.py` | The "brain". The prompt and the ICS-204 JSON schema sent to Gemini, the model settings, Google's published prices (`PRICING`) for the usage and cost report, `flatten()` (one form → 33-column rows) and the staffing rules. |
-| `public/index.html` | Landing page and live fire map: hero with live numbers, map layers and filters, IAP explainer, security section, FAQ. |
+| `public/index.html` | Landing page: hero with live numbers, the embedded live map, IAP explainer, security section, FAQ. |
+| `public/ops.html` | The live fire map: layers, filters, your ICS-204s, wind, click-to-track briefings, NWS/radar/IR/lightning, 24 h replay. Runs full-screen at `/ops` and compact at `/ops?embed`. |
 | `public/extract.html` | The extractor: API key or access link, drag-and-drop upload, whole-IAP page detection (PDF.js + Tesseract.js) with a page picker, browser-side resizing, per-page progress and usage, review highlighting and filter, preview table, CSV download. |
 | `vercel.json` | Tells Vercel that `/extract` means `extract.html` (Vercel serves page files from its CDN). |
 | `requirements.txt` | Python dependencies: `flask`, `google-genai`. |

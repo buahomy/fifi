@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>fifi · Fire Ops</title>
-  <meta name="description" content="A live wildfire operations view: animated wind, 3D terrain, fire weather, Red Flag Warnings, radar, lightning, and a click-to-track briefing for any US wildfire.">
+  <title>fifi · Live fire map</title>
+  <meta name="description" content="Every active US wildfire with perimeters, satellite hotspots, live wind, 3D terrain, Red Flag Warnings, radar and a click-to-track fire-weather briefing. Your extracted ICS-204s show up in gold.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,6 +44,16 @@
     .feed.ok { color: var(--muted); } .feed.ok::before { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
     .feed.load::before { background: var(--gold); animation: pulse 1s infinite; }
     .feed.bad { color: var(--gold); } .feed.bad::before { background: var(--red); }
+    .feed .when { color: var(--text); text-transform: none; letter-spacing: 0.02em; margin-left: 0.35rem; }
+    .feeds-k { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); align-self: center; white-space: nowrap; }
+    .timeline .lbl small { display: block; color: var(--dim); letter-spacing: 0.04em; text-transform: none; margin-top: 0.15rem; }
+    .tk-back { width: 100%; justify-content: center; margin-bottom: 0.6rem; font-weight: 600; }
+    .tk-back kbd { font-family: var(--mono); font-size: 0.6rem; border: 1px solid var(--border); border-radius: 4px; padding: 0 0.3rem; color: var(--muted); }
+    .lg-note { font-size: 0.7rem; color: var(--dim); margin-top: 0.45rem; line-height: 1.45; }
+    .embed-legend { display: none; }
+    body.embed .embed-legend { display: block; position: fixed; z-index: 10; left: 10px; bottom: 26px; max-width: 250px; font-size: 0.66rem; color: var(--muted); background: rgba(11,8,6,0.85); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.6rem; line-height: 1.5; }
+    body.embed .embed-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 0.25rem 0 0.4rem; vertical-align: 0; }
+    body.embed .embed-legend i:first-of-type { margin-left: 0; }
     @keyframes pulse { 50% { opacity: 0.3; } }
     .top .right { margin-left: auto; display: flex; align-items: center; gap: 0.9rem; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
     .top .right b { color: var(--text); }
@@ -150,8 +160,59 @@
     .maplibregl-ctrl-top-right { top: 56px; right: 0; }
     body.tracking .maplibregl-ctrl-top-right { right: 372px; }
 
+    /* ---------- filters, lists, your forms, legend ---------- */
+    .ctl { margin: 0.5rem 0; }
+    .ctl label { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--muted); margin-bottom: 0.25rem; }
+    .ctl label b { font-family: var(--mono); color: var(--text); font-weight: 600; }
+    .ctl input[type=range] { width: 100%; accent-color: var(--ember); }
+    .seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+    .seg button { flex: 1; background: none; border: none; color: var(--muted); padding: 0.3rem 0.35rem; font-family: var(--mono); font-size: 0.64rem; cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--border); }
+    .seg button.on { background: rgba(255,90,31,0.16); color: var(--text); }
+    .check { display: flex; align-items: center; gap: 0.45rem; font-size: 0.76rem; color: var(--muted); margin-top: 0.45rem; cursor: pointer; }
+    .check input { accent-color: var(--ember); }
+    select.field { margin-top: 0.4rem; }
+    .inc-list { list-style: none; }
+    .inc-list li { display: grid; grid-template-columns: 8px 1fr auto; gap: 0.55rem; align-items: center; padding: 0.38rem 0.2rem; border-bottom: 1px dashed var(--border-soft); cursor: pointer; }
+    .inc-list li:hover { background: rgba(255,90,31,0.07); }
+    .inc-list .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .inc-list .n { font-weight: 500; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inc-list .sub { font-size: 0.64rem; color: var(--dim); font-family: var(--mono); }
+    .inc-list .ac { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+    .mine-empty { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
+    .mine-item { border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 6px; padding: 0.45rem 0.55rem; margin-top: 0.45rem; cursor: pointer; }
+    .mine-item:hover { border-color: var(--gold); }
+    .mine-item .t { font-weight: 600; font-size: 0.8rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+    .mine-item .t span { font-family: var(--mono); font-size: 0.62rem; font-weight: 400; }
+    .mine-item .d { font-size: 0.7rem; color: var(--muted); margin-top: 0.1rem; }
+    .tag-ok { color: var(--ok); } .tag-no { color: var(--dim); }
+    details.sec summary { cursor: pointer; list-style: none; }
+    details.sec summary::-webkit-details-marker { display: none; }
+    details.sec summary .h { margin: 0; }
+    details.sec[open] summary .h { margin-bottom: 0.5rem; }
+    .lg-row { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.72rem; margin: 0.15rem 0; }
+    .lg-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .lg-ramp { height: 8px; border-radius: 4px; margin-top: 0.4rem; background: linear-gradient(90deg, #7a1d0b, #c1121f 20%, #ff4d00 40%, #ff8c1a 60%, #ffc93c 80%, #fff4d6); }
+    .lg-scale { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.58rem; color: var(--dim); margin-top: 0.15rem; }
+    .tk-mine { border-left: 3px solid var(--gold); }
+    .tk-mine .h { color: var(--gold); }
+
+    /* ---------- embedded on the landing page (?embed) ---------- */
+    .embed-bar { display: none; }
+    body.embed .rail, body.embed .timeline, body.embed .bracket, body.embed .boot, body.embed .hud-c, body.embed .hud-bl,
+    body.embed .top, body.embed .track, body.embed .hud-track, body.embed .fx { display: none !important; }
+    body.embed .embed-bar { display: flex; position: fixed; z-index: 10; left: 10px; right: 10px; top: 10px; gap: 0.5rem; align-items: center; pointer-events: none; }
+    body.embed .embed-bar > * { pointer-events: auto; }
+    body.embed .embed-bar .hud-pill { white-space: nowrap; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); background: rgba(11,8,6,0.8); border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.6rem; backdrop-filter: blur(4px); }
+    body.embed .embed-bar .hud-pill b { color: var(--text); }
+    body.embed .embed-bar .hud-pill .live { color: var(--ember); }
+    body.embed .embed-bar .btn { margin-left: auto; }
+    body.embed .maplibregl-ctrl-top-right { top: 50px; }
+    .pop-open { display: inline-block; margin-top: 0.45rem; font-family: var(--mono); font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; text-decoration: none; }
+
     @media (max-width: 860px) {
       .feeds { display: none; }
+      body.embed .embed-bar .hud-pill.coords { display: none; }
       #rail-toggle { display: inline-flex; }
       .rail { display: none; bottom: auto; max-height: calc(100vh - 160px); width: min(300px, calc(100vw - 24px)); }
       .rail.open { display: block; }
@@ -170,7 +231,8 @@
   </style>
 </head>
 <body>
-  <div class="boot" id="boot"><b>FIFI // FIRE OPS</b><span id="boot-msg">acquiring live feeds…</span></div>
+  <script>if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');</script>
+  <div class="boot" id="boot"><b>FIFI // LIVE FIRE MAP</b><span id="boot-msg">acquiring live feeds…</span></div>
   <div id="map" role="region" aria-label="Fire operations map"></div>
   <canvas id="wind" aria-hidden="true"></canvas>
   <div class="fx"></div>
@@ -178,11 +240,12 @@
 
   <header class="top">
     <button class="btn" id="rail-toggle" aria-label="Layers">☰</button>
-    <a class="brand" href="/">🔥 <b>fifi</b> <span>// fire ops</span></a>
+    <a class="brand" href="/">🔥 <b>fifi</b> <span>// live fire map</span></a>
     <div class="feeds" id="feeds">
+      <span class="feeds-k" title="When each data source was last updated. Hover a chip for details.">Data as of</span>
       <span class="feed load" data-feed="inc">Incidents</span>
       <span class="feed load" data-feed="per">Perimeters</span>
-      <span class="feed load" data-feed="hot">VIIRS</span>
+      <span class="feed load" data-feed="hot">Satellite heat</span>
       <span class="feed load" data-feed="wx">Wind</span>
       <span class="feed load" data-feed="nws">NWS alerts</span>
     </div>
@@ -198,6 +261,7 @@
       <label class="lyr"><input type="checkbox" data-layer="incidents" checked><span class="sw" style="background:var(--red)"></span>Incidents<span class="meta" id="m-inc">…</span></label>
       <label class="lyr"><input type="checkbox" data-layer="perimeters" checked><span class="sw" style="background:rgba(255,90,31,.45);border:1px solid var(--ember)"></span>Perimeters<span class="meta" id="m-per">…</span></label>
       <label class="lyr"><input type="checkbox" data-layer="hotspots" checked><span class="sw" style="background:linear-gradient(90deg,#c1121f,#ffc93c)"></span>VIIRS hotspots<span class="meta" id="m-hot">…</span></label>
+      <label class="lyr"><input type="checkbox" data-layer="mine" checked><span class="sw" style="background:transparent;border:2px solid var(--gold)"></span>Your ICS-204s<span class="meta" id="m-mine">0</span></label>
       <label class="lyr"><input type="checkbox" data-layer="alerts" checked><span class="sw" style="background:rgba(255,59,48,.35);border:1px solid #ff3b30"></span>Red Flag &amp; Fire Wx<span class="meta" id="m-nws">…</span></label>
     </div>
     <div class="sec">
@@ -213,22 +277,73 @@
       <label class="lyr"><input type="checkbox" data-layer="imagery"><span class="sw" style="background:#3b4a32"></span>Satellite imagery</label>
     </div>
     <div class="sec">
-      <div class="h">Find a fire <span>/</span></div>
-      <input class="field" id="search" type="search" placeholder="Incident name…" aria-label="Search incidents" list="inc-names">
+      <div class="h">Find a fire <span>/ · Enter to track</span></div>
+      <input class="field" id="search" type="search" placeholder="Filter or jump to a name…" aria-label="Search incidents" list="inc-names">
       <datalist id="inc-names"></datalist>
+    </div>
+    <div class="sec">
+      <div class="h">Filters <span id="inc-count"></span></div>
+      <div class="seg" id="type-seg">
+        <button type="button" data-v="WF" class="on">Wildfire</button>
+        <button type="button" data-v="RX">Prescribed</button>
+        <button type="button" data-v="ALL">All</button>
+      </div>
+      <div class="ctl">
+        <label for="min-acres">Minimum size <b id="min-acres-v">any</b></label>
+        <input type="range" id="min-acres" min="0" max="6" step="1" value="0">
+      </div>
+      <select class="field" id="state-sel" aria-label="State"><option value="">All states</option></select>
+      <label class="check"><input type="checkbox" id="hide-contained" checked> Hide 100% contained</label>
+      <div class="ctl" style="margin-top:.7rem">
+        <label for="min-frp">Hotspot fire power <b id="min-frp-v">0 MW</b></label>
+        <input type="range" id="min-frp" min="0" max="7" step="1" value="0">
+      </div>
+      <div class="seg" id="conf-seg">
+        <button type="button" data-v="all" class="on">Any confidence</button>
+        <button type="button" data-v="n">Nominal+</button>
+        <button type="button" data-v="h">High</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="h">Your ICS-204s <span>this device only</span></div>
+      <div id="mine-list"><p class="mine-empty">No forms yet. <a href="/extract">Extract an ICS-204</a> and its incident is ringed in gold here, with your form totals in its briefing.</p></div>
     </div>
     <div class="sec">
       <div class="h">Fire weather watchlist <span id="watch-n"></span></div>
       <ul class="watch" id="watch"><li style="cursor:default"><span class="s">Scoring the largest active fires against live weather…</span></li></ul>
       <p class="note">Ranked by the Hot-Dry-Windy Index (surface approximation: vapor pressure deficit × wind) at each fire right now. Higher means the air is drier, hotter and windier.</p>
     </div>
+    <div class="sec">
+      <div class="h">Largest incidents <span>matching filters</span></div>
+      <ul class="inc-list" id="inc-list"></ul>
+    </div>
+    <details class="sec" open>
+      <summary><div class="h">Legend <span>hide</span></div></summary>
+      <p class="lg-note" style="margin:0 0 0.4rem">Circles are <b>open wildfire incidents</b> in NIFC's current feed: fires not yet reported 100% contained. Not all are actively burning right now. Color = % contained, size = acres.</p>
+      <div class="lg-row"><span class="lg-dot" style="background:#ff3b30"></span>Contained &lt; 25%</div>
+      <div class="lg-row"><span class="lg-dot" style="background:#ff8a1f"></span>25–74%</div>
+      <div class="lg-row"><span class="lg-dot" style="background:#ffd166"></span>75–99%</div>
+      <div class="lg-row"><span class="lg-dot" style="background:#7d8a96"></span>100% / unknown</div>
+      <div class="lg-row"><span class="lg-dot" style="border:2px solid var(--gold)"></span>Your ICS-204</div>
+      <div class="lg-row"><span class="lg-dot" style="border:2px solid var(--cyan)"></span>Tracked fire · places downwind</div>
+      <div class="lg-ramp"></div>
+      <div class="lg-scale"><span>0</span><span>5</span><span>20</span><span>50</span><span>100</span><span>300+ MW</span></div>
+      <p class="lg-note">Small dots and glow = satellite heat detections (VIIRS) from the last 24 h, colored by fire power. Covers the US, Alaska and Canada.</p>
+    </details>
   </aside>
+
+  <div class="embed-bar">
+    <span class="hud-pill"><span class="live">● LIVE</span> <b id="e-shown">loading…</b></span>
+    <span class="hud-pill coords">click a fire for details</span>
+    <a class="btn btn-fire" href="/ops" target="_top">Open full map ↗</a>
+  </div>
+  <div class="embed-legend"><b>Open wildfire incidents</b> (not yet 100% contained), by % contained:<br><i style="background:#ff3b30"></i>&lt;25% <i style="background:#ff8a1f"></i>25–74% <i style="background:#ffd166"></i>75–99% <i style="background:#7d8a96"></i>100%/unknown<br>Glow = satellite heat, last 24 h. <span id="e-asof"></span></div>
 
   <aside class="panel track" id="track" aria-label="Tracked incident briefing" aria-live="polite"></aside>
 
   <div class="panel timeline" aria-label="Satellite detection replay">
     <button class="btn" id="tl-play" aria-label="Replay the last 24 hours">▶ Replay</button>
-    <span class="lbl">VIIRS · 24 h</span>
+    <span class="lbl" title="A time-lapse of satellite heat detections (VIIRS, NOAA-20 and NOAA-21) over the last 24 hours. Press Replay to watch them appear in time order. It is not a fire-spread forecast. The satellites pass over a few times a day, so detections arrive in bursts.">Satellite heat · last 24 h<small>time-lapse of detections · not a forecast</small></span>
     <div class="tl-track">
       <canvas id="tl-hist"></canvas>
       <input type="range" id="tl-range" min="0" max="1000" value="1000" aria-label="Detection time">
@@ -248,11 +363,11 @@
     // ================= constants & helpers =================
     const WFIGS = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services';
     const INC_URL = `${WFIGS}/WFIGS_Incident_Locations_Current/FeatureServer/0/query?` + new URLSearchParams({
-      where: "IncidentTypeCategory = 'WF'",
-      outFields: 'IncidentName,UniqueFireIdentifier,IncidentSize,PercentContained,POOState,POOCounty,FireDiscoveryDateTime,FireCause,FireBehaviorGeneral,TotalIncidentPersonnel,EstimatedCostToDate,IncidentComplexityLevel,ModifiedOnDateTime_dt',
+      where: "IncidentTypeCategory IN ('WF','RX')",
+      outFields: 'IncidentName,UniqueFireIdentifier,IncidentSize,PercentContained,POOState,POOCounty,IncidentTypeCategory,FireDiscoveryDateTime,FireCause,FireBehaviorGeneral,TotalIncidentPersonnel,EstimatedCostToDate,IncidentComplexityLevel,ModifiedOnDateTime_dt',
       outSR: '4326', resultRecordCount: '2000', f: 'geojson' });
     const PER_URL = `${WFIGS}/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query?` + new URLSearchParams({
-      where: "attr_IncidentTypeCategory = 'WF'", outFields: 'poly_IncidentName,attr_UniqueFireIdentifier,attr_IncidentSize,attr_PercentContained',
+      where: "attr_IncidentTypeCategory = 'WF'", outFields: 'poly_IncidentName,attr_UniqueFireIdentifier,attr_IncidentSize,attr_PercentContained,poly_DateCurrent',
       maxAllowableOffset: '0.001', geometryPrecision: '5', outSR: '4326', f: 'geojson' });
     const METEO = 'https://api.open-meteo.com/v1/forecast';
     const AIRQ = 'https://air-quality-api.open-meteo.com/v1/air-quality';
@@ -261,6 +376,9 @@
     const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
     const PHOTON = 'https://photon.komoot.io/reverse';
     const FRP_RAMP = [0, '#7a1d0b', 5, '#c1121f', 20, '#ff4d00', 50, '#ff8c1a', 100, '#ffc93c', 300, '#fff4d6'];
+    const ACRE_STEPS = [0, 10, 100, 1000, 10000, 50000, 100000];
+    const FRP_STEPS = [0, 1, 5, 10, 20, 50, 100, 300];
+    const EMBED = document.body.classList.contains('embed');   // compact copy shown on the landing page
 
     const $ = id => document.getElementById(id);
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -303,19 +421,49 @@
     const hdwColor = v => v >= 300 ? '#ff3b30' : v >= 150 ? '#ff8a1f' : v >= 60 ? '#ffc93c' : '#34d07a';
     const aqiInfo = a => a == null ? ['—', 'var(--muted)'] : a <= 50 ? ['Good', '#34d07a'] : a <= 100 ? ['Moderate', '#ffd166'] : a <= 150 ? ['Unhealthy for sensitive groups', '#ff8a1f'] : a <= 200 ? ['Unhealthy', '#ff3b30'] : a <= 300 ? ['Very unhealthy', '#b04fff'] : ['Hazardous', '#a0153e'];
     function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+    // "Data as of": show on each feed chip when that data was last updated, in the viewer's local time.
+    const asOf = {};
+    function fmtWhen(ms) {
+      const d = new Date(ms), mins = Math.round((Date.now() - ms) / 60000);
+      const ago = mins < 2 ? 'just now' : mins < 90 ? `${mins} min ago` : mins < 48 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`;
+      const day = mins < 6 * 1440 ? { weekday: 'short' } : { month: 'short', day: 'numeric' };   // older than ~6 days: show the date
+      return `${d.toLocaleString([], { ...day, hour: 'numeric', minute: '2-digit' })} (${ago})`;
+    }
+    function stamp(key, ms, prefix = '') {
+      if (!ms) return;
+      asOf[key] = ms;
+      const el = document.querySelector(`[data-feed="${key}"]`);
+      if (el) {
+        el.dataset.label ||= el.textContent;
+        el.innerHTML = `${esc(el.dataset.label)} <span class="when">${esc(prefix)}${esc(fmtWhen(ms))}</span>`;
+        el.title = (el.title ? el.title + '\n' : '') + `${prefix}${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+      }
+      const e = $('e-asof');
+      if (e && (asOf.inc || asOf.hot)) e.textContent = `Data as of: ${asOf.inc ? 'incidents ' + fmtWhen(asOf.inc) : ''}${asOf.inc && asOf.hot ? ' · ' : ''}${asOf.hot ? 'heat to ' + fmtWhen(asOf.hot) : ''}.`;
+      postStats();
+    }
     function feed(key, status, title) { const el = document.querySelector(`[data-feed="${key}"]`); if (!el) return; el.className = 'feed ' + status; if (title) el.title = title; }
+    const containColor = p => p == null || p >= 100 ? '#7d8a96' : p >= 75 ? '#ffd166' : p >= 25 ? '#ff8a1f' : '#ff3b30';
+    const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ')
+      .replace(/\b(FIRE|FIRES|COMPLEX|INCIDENT|WILDFIRE)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    function storage(fn) { try { return fn(window.localStorage); } catch { return null; } }
+    const isActiveWF = f => f.properties.IncidentTypeCategory === 'WF' && !(f.properties.PercentContained >= 100);
 
     setInterval(() => { $('utc').textContent = new Date().toISOString().slice(11, 19); }, 1000);
 
     // ================= state =================
-    const state = { layers: { incidents: true, perimeters: true, hotspots: true, alerts: true, wind: true, radar: false, ir: false, lightning: false, terrain: false, imagery: false } };
-    let incidents = [], perimeters = null, hotspots = [], tracked = null, orbiting = false, map, mapReady = false;
+    const state = {
+      type: 'WF', minAcres: 0, state: '', q: '', hideContained: true, minFrp: 0, conf: 'all',
+      layers: { incidents: true, perimeters: true, hotspots: true, mine: true, alerts: true, wind: true, radar: false, ir: false, lightning: false, terrain: false, imagery: false },
+    };
+    let incidents = [], perimeters = null, hotspots = [], hotMeta = null, mine = [], tracked = null, orbiting = false, map, mapReady = false;
     let tlMin = 0, tlMax = 0, replaying = false, replayRaf = 0;
 
     // ================= map =================
     map = new maplibregl.Map({
       container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-      center: [-113, 40], zoom: 3.6, minZoom: 2, maxZoom: 16, maxPitch: 78, attributionControl: { compact: true },
+      center: [-113, 40], zoom: EMBED ? 3.3 : 3.6, minZoom: 2, maxZoom: 16, maxPitch: 78, attributionControl: { compact: true },
+      cooperativeGestures: EMBED,   // on the landing page, scrolling the page shouldn't zoom the map
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
@@ -343,7 +491,7 @@
 
       for (const [id, svc, layer, style, op] of [
         ['ir', 'satellite', 'goes_longwave_imagery', 'goes-lir', 0.55],
-        ['radar', 'weather_radar', 'conus_base_reflectivity_mosaic', '', 0.7],
+        ['radar', 'weather_radar', 'base_reflectivity_mosaic', '', 0.7],
         ['lightning', 'lightning_detection', 'ldn_lightning_strike_density', '', 0.85]]) {
         map.addSource(id, { type: 'raster', tileSize: 256, tiles: [wms(svc, layer, style)], attribution: 'NOAA nowCOAST' });
         map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-opacity': op } }, firstSymbol);
@@ -401,17 +549,22 @@
         paint: { 'text-color': '#ffd9b8', 'text-halo-color': '#0b0806', 'text-halo-width': 1.4 } });
       map.addSource('focus', { type: 'geojson', data: fc([]) });
       map.addLayer({ id: 'focus', type: 'circle', source: 'focus', paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#5fd3ff', 'circle-stroke-width': 2, 'circle-radius': 22 } });
+      map.addSource('mine', { type: 'geojson', data: fc([]) });
+      map.addLayer({ id: 'mine-ring', type: 'circle', source: 'mine', paint: {
+        'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffc93c', 'circle-stroke-width': 2.5,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 14, 9, 30] } });
 
-      for (const id of ['incidents', 'hotspots-pts', 'alerts-fill', 'towns']) {
+      for (const id of ['incidents', 'hotspots-pts', 'alerts-fill', 'towns', 'mine-ring']) {
         map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
       map.on('click', e => {
-        const hit = map.queryRenderedFeatures(e.point, { layers: ['incidents', 'hotspots-pts', 'towns', 'alerts-fill'] })[0];
+        const hit = map.queryRenderedFeatures(e.point, { layers: ['mine-ring', 'incidents', 'hotspots-pts', 'towns', 'alerts-fill'] })[0];
         if (!hit) return;
-        if (hit.layer.id === 'incidents') {
+        if (hit.layer.id === 'incidents' || hit.layer.id === 'mine-ring') {
           const f = incidents.find(x => x.properties.UniqueFireIdentifier === hit.properties.UniqueFireIdentifier);
-          if (f) track(f);
+          if (f && EMBED) popup(f.geometry.coordinates, quickPopup(f));
+          else if (f) track(f);
         } else if (hit.layer.id === 'hotspots-pts') {
           const p = hit.properties;
           popup(e.lngLat, `<div class="pk">VIIRS hotspot · ${esc(p.sat)}</div><div class="pt">${p.frp} MW</div><div class="muted">${esc(String(p.t).replace('T', ' ').replace(/(\d{2})(\d{2})Z$/, '$1:$2 UTC'))} · ${p.dn === 'N' ? 'night' : 'day'} pass · ${({ h: 'high', n: 'nominal', l: 'low' })[p.conf] || '—'} confidence</div>`);
@@ -432,8 +585,18 @@
     });
 
     function popup(lngLat, html) { new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setHTML(html).addTo(map); }
+    // Landing-page popup: the quick facts, plus a way into the full briefing.
+    function quickPopup(f) {
+      const p = f.properties, m = mineFor(f), pct = p.PercentContained;
+      return `<div class="pk">${p.IncidentTypeCategory === 'RX' ? 'Prescribed fire' : 'Wildfire'} · ${esc([p.POOCounty, (p.POOState || '').replace('US-', '')].filter(Boolean).join(', '))}</div>
+        <div class="pt">${esc(p.IncidentName)}</div>
+        <div class="muted">${compact(p.IncidentSize)} ac · ${pct == null ? '?' : pct}% contained · ${num(p.TotalIncidentPersonnel)} personnel</div>
+        ${m ? `<div class="muted" style="color:var(--gold);margin-top:.25rem">Your ICS-204s: ${m.resources} resources · ${m.personnel} people</div>` : ''}
+        <a class="pop-open" href="/ops#fire=${encodeURIComponent(p.UniqueFireIdentifier)}" target="_top">Open briefing: wind, spread, smoke →</a>`;
+    }
 
     const LAYERS = {
+      mine: ['mine-ring'],
       incidents: ['incidents', 'incidents-glow', 'incidents-label'], perimeters: ['perimeters-fill', 'perimeters-line'],
       hotspots: ['hotspots-heat', 'hotspots-pts', 'hotspots-new'], alerts: ['alerts-fill', 'alerts-line'],
       radar: ['radar'], ir: ['ir'], lightning: ['lightning'], imagery: ['imagery'], terrain: ['hillshade'],
@@ -448,11 +611,92 @@
     function setLayer(k, on) { state.layers[k] = on; applyLayers(); if (k === 'wind' && on) wind.refresh(); }
     document.querySelectorAll('[data-layer]').forEach(cb => cb.addEventListener('change', () => setLayer(cb.dataset.layer, cb.checked)));
 
+    // ================= filters (one pass drives the map, the lists and every counter) =================
+    function filteredIncidents() {
+      const q = state.q.trim().toUpperCase();
+      return incidents.filter(f => {
+        const p = f.properties;
+        if (state.type !== 'ALL' && p.IncidentTypeCategory !== state.type) return false;
+        if ((p.IncidentSize || 0) < state.minAcres) return false;
+        if (state.hideContained && p.PercentContained >= 100) return false;
+        if (state.state && p.POOState !== state.state) return false;
+        if (q && !String(p.IncidentName || '').toUpperCase().includes(q)) return false;
+        return true;
+      });
+    }
+    const filteredHotspots = () => hotspots.filter(p => p[2] >= state.minFrp &&
+      (state.conf === 'all' || (state.conf === 'n' ? p[3] === 'n' || p[3] === 'h' : p[3] === 'h')));
+
     function renderData() {
+      const inc = filteredIncidents(), hot = filteredHotspots();
+      const ofType = incidents.filter(f => state.type === 'ALL' || f.properties.IncidentTypeCategory === state.type).length;
+      if (incidents.length) {
+        const hotTxt = hotMeta ? `${compact(hot.length)} hotspots` : 'hotspots loading…';
+        $('inc-count').textContent = `${num(inc.length)} of ${num(ofType)} incidents · ${hotTxt}`;
+        $('m-inc').textContent = num(inc.length);
+        $('e-shown').textContent = `${num(inc.length)} open incidents · ${hotTxt}`;
+      }
+      if (hotspots.length) $('m-hot').textContent = compact(hot.length);
+      renderList(inc);
+      renderMine();
       if (!mapReady) return;
-      map.getSource('incidents').setData(fc(incidents.filter(f => !(f.properties.PercentContained >= 100))));
-      map.getSource('hotspots').setData(fc(hotspots.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] },
+      map.getSource('incidents').setData(fc(inc));
+      map.getSource('hotspots').setData(fc(hot.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] },
         properties: { frp: p[2], conf: p[3], t: p[4], dn: p[5], sat: p[6], ts: p.ts } }))));
+      map.getSource('mine').setData(fc(mine.filter(m => m.match).map(m => m.match)));
+    }
+
+    function renderList(inc) {
+      const top = [...inc].sort((a, b) => (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0)).slice(0, 25);
+      $('inc-list').innerHTML = top.length ? top.map(f => {
+        const p = f.properties;
+        return `<li data-id="${esc(p.UniqueFireIdentifier)}"><span class="dot" style="background:${containColor(p.PercentContained)}"></span>
+          <span><div class="n">${esc(p.IncidentName)}</div><div class="sub">${esc((p.POOState || '').replace('US-', ''))} · ${p.PercentContained == null ? '?' : p.PercentContained}% contained</div></span>
+          <span class="ac">${compact(p.IncidentSize)} ac</span></li>`;
+      }).join('') : `<li style="cursor:default;grid-template-columns:1fr;color:var(--dim)">${incidents.length ? 'No incidents match these filters.' : 'Loading…'}</li>`;
+    }
+
+    // ================= your ICS-204s (saved on this device by the extractor) =================
+    function loadMine() {
+      try { mine = JSON.parse(storage(s => s.getItem('fifi_my_incidents')) || '[]'); } catch { mine = []; }
+      if (!Array.isArray(mine)) mine = [];
+    }
+    function matchMine() {
+      const byNorm = {};
+      for (const f of incidents) { const k = norm(f.properties.IncidentName); if (k) (byNorm[k] ||= []).push(f); }
+      for (const m of mine) {
+        const k = norm(m.incident_name);
+        let cands = byNorm[k] || [];
+        if (!cands.length && k.length >= 4) cands = incidents.filter(f => { const n = norm(f.properties.IncidentName); return n.length >= 4 && (n.includes(k) || k.includes(n)); });
+        // Prefer an uncontained wildfire, then the largest.
+        cands.sort((a, b) => ((a.properties.PercentContained ?? 0) >= 100) - ((b.properties.PercentContained ?? 0) >= 100)
+          || (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0));
+        m.match = cands[0] || null;
+      }
+    }
+    const mineFor = f => mine.find(m => m.match && m.match.properties.UniqueFireIdentifier === f.properties.UniqueFireIdentifier);
+    function renderMine() {
+      $('m-mine').textContent = mine.length;
+      if (!mine.length) return;
+      $('mine-list').innerHTML = mine.map((m, i) => `
+        <div class="mine-item" data-mine="${i}">
+          <div class="t">${esc(m.incident_name)} <span class="${m.match ? 'tag-ok' : 'tag-no'}">${m.match ? '● matched' : '○ not in feed'}</span></div>
+          <div class="d">${m.resources} resources · ${m.personnel} people · <b style="color:${m.understaffed ? '#fca5a5' : 'var(--muted)'}">${m.understaffed} understaffed</b></div>
+          <div class="d">${esc((m.divisions || []).slice(0, 3).join(', ') || 'No division listed')}${m.match ? ` · official: ${compact(m.match.properties.IncidentSize)} ac` : ''}</div>
+        </div>`).join('') + `<p class="note"><a href="#" id="clear-mine">Clear from this device</a></p>`;
+    }
+
+    // The landing page shows its headline numbers from this map, so the feeds load once.
+    function postStats() {
+      if (!EMBED || window.parent === window) return;
+      const active = incidents.filter(isActiveWF);
+      window.parent.postMessage({ type: 'fifi-stats',
+        active: active.length,
+        acres: active.reduce((s, f) => s + (f.properties.IncidentSize || 0), 0),
+        personnel: active.reduce((s, f) => s + (f.properties.TotalIncidentPersonnel || 0), 0),
+        hotspots: hotspots.length, incidentsOk: incidents.length > 0, asOf: { ...asOf },
+        hotMeta: hotMeta && { sources: hotMeta.sources, fetched: hotMeta.fetched, stale: hotMeta.stale },
+      }, location.origin);
     }
 
     // ================= live wind field (Open-Meteo grid → particle advection) =================
@@ -499,6 +743,7 @@
           lastKey = key;
           $('m-wind').textContent = `${(sum / arr.length * 2.237).toFixed(0)} mph avg`;
           feed('wx', 'ok', `Open-Meteo · ${arr.length} points · max ${(max * 2.237).toFixed(0)} mph`);
+          const wt = Date.parse((arr[0]?.current?.time || '') + 'Z'); stamp('wx', isNaN(wt) ? Date.now() : wt);
           seed();
         } catch { feed('wx', 'bad', 'Open-Meteo wind unavailable'); }
         fetching = false;
@@ -577,31 +822,37 @@
     // ================= feeds =================
     const incP = fetchJson(INC_URL).then(d => {
       incidents = (d.features || []).filter(f => f.geometry && Array.isArray(f.geometry.coordinates));
-      const active = incidents.filter(f => !(f.properties.PercentContained >= 100));
-      $('m-inc').textContent = num(active.length);
-      $('inc-names').innerHTML = active.sort((a, b) => (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0)).slice(0, 400)
+      const active = incidents.filter(isActiveWF);
+      $('inc-names').innerHTML = [...active].sort((a, b) => (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0)).slice(0, 400)
         .map(f => `<option value="${esc(f.properties.IncidentName)}">`).join('');
-      feed('inc', 'ok', `${active.length} active wildfires`);
-      renderData(); buildWatchlist(active);
-      deepLink();
-    }).catch(() => { feed('inc', 'bad'); $('m-inc').textContent = 'n/a'; });
+      const states = [...new Set(incidents.map(f => f.properties.POOState).filter(Boolean))].sort();
+      $('state-sel').innerHTML = '<option value="">All states</option>' + states.map(s => `<option value="${esc(s)}">${esc(s.replace('US-', ''))}</option>`).join('');
+      feed('inc', 'ok', `${active.length} open wildfire incidents (not yet reported 100% contained) · newest NIFC update shown`);
+      stamp('inc', Math.max(0, ...incidents.map(f => f.properties.ModifiedOnDateTime_dt || 0)));
+      matchMine(); renderData(); postStats();
+      if (!EMBED) { buildWatchlist(active); deepLink(); }
+    }).catch(() => { feed('inc', 'bad'); $('m-inc').textContent = 'n/a'; $('e-shown').textContent = 'incident feed unavailable'; postStats(); });
 
     fetchJson(PER_URL, {}, 40000).then(d => {
-      perimeters = d; $('m-per').textContent = num((d.features || []).length); feed('per', 'ok');
+      perimeters = d; $('m-per').textContent = num((d.features || []).length); feed('per', 'ok', 'NIFC interagency perimeters · newest update shown');
+      stamp('per', Math.max(0, ...(d.features || []).map(f => f.properties.poly_DateCurrent || 0)));
       if (mapReady) map.getSource('perimeters').setData(d);
     }).catch(() => { feed('per', 'bad'); $('m-per').textContent = 'n/a'; });
 
     fetchJson('/api/hotspots', {}, 40000).then(d => {
       hotspots = (d.points || []).map(p => { const ts = Date.parse(p[4].replace(/T(\d{2})(\d{2})Z$/, 'T$1:$2:00Z')); p.ts = isNaN(ts) ? 0 : ts / 60000; return p; });
-      $('m-hot').textContent = compact(hotspots.length);
+      hotMeta = d;
       feed('hot', d.stale ? 'bad' : 'ok', d.source);
-      const ts = hotspots.map(p => p.ts).filter(Boolean);
-      tlMin = Math.min(...ts); tlMax = Math.max(...ts);
-      drawHistogram(); renderData();
-    }).catch(() => { feed('hot', 'bad'); $('m-hot').textContent = 'n/a'; });
+      let lo = Infinity, hi = -Infinity;
+      for (const p of hotspots) if (p.ts) { lo = Math.min(lo, p.ts); hi = Math.max(hi, p.ts); }
+      tlMin = lo; tlMax = hi;
+      if (hi > 0) stamp('hot', hi * 60000, '24 h to ');
+      drawHistogram(); renderData(); postStats();
+    }).catch(() => { feed('hot', 'bad'); $('m-hot').textContent = 'n/a'; postStats(); });
 
     // NWS Red Flag Warnings & Fire Weather Watches. Zone-based alerts have no geometry, so fetch the zones.
     (async () => {
+      if (EMBED) return;   // the landing preview skips the zone lookups; the full map has them
       try {
         const d = await fetchJson(NWS, { headers: { Accept: 'application/geo+json' } });
         const feats = [];
@@ -621,12 +872,14 @@
         const rf = (d.features || []).filter(a => a.properties.event === 'Red Flag Warning').length;
         const fw = (d.features || []).length - rf;
         $('m-nws').textContent = (d.features || []).length ? `${rf} RFW · ${fw} watch` : 'none active';
-        feed('nws', 'ok', `${rf} Red Flag Warnings, ${fw} Fire Weather Watches`);
+        feed('nws', 'ok', `${rf} Red Flag Warnings, ${fw} Fire Weather Watches · checked live`);
+        stamp('nws', Date.now(), 'checked ');
         const set = () => map.getSource('alerts').setData(fc(feats));
         mapReady ? set() : map.once('load', set);
       } catch { feed('nws', 'bad'); $('m-nws').textContent = 'n/a'; }
     })();
 
+    if (EMBED) $('boot').classList.add('gone');
     Promise.allSettled([incP]).then(() => { $('boot').classList.add('gone'); });
     setTimeout(() => $('boot').classList.add('gone'), 6000);
 
@@ -657,12 +910,52 @@
       const li = e.target.closest('li[data-id]'); if (!li) return;
       const f = incidents.find(x => x.properties.UniqueFireIdentifier === li.dataset.id); if (f) track(f);
     });
+    // Typing filters the map and lists; Enter (or picking a suggestion) tracks the best match.
+    $('search').addEventListener('input', e => { state.q = e.target.value; renderData(); });
     $('search').addEventListener('change', e => {
       const q = e.target.value.trim().toUpperCase(); if (!q) return;
-      const f = incidents.filter(x => String(x.properties.IncidentName || '').toUpperCase().includes(q))
-        .sort((a, b) => (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0))[0];
-      f ? track(f) : toast('No active incident by that name');
+      const f = filteredIncidents().sort((a, b) => (b.properties.IncidentSize || 0) - (a.properties.IncidentSize || 0))[0];
+      f ? track(f) : toast('No incident by that name matches the filters');
     });
+
+    // ================= filter controls =================
+    function seg(id, key) {
+      $(id).addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+        state[key] = b.dataset.v; renderData();
+      });
+    }
+    seg('type-seg', 'type');
+    seg('conf-seg', 'conf');
+    $('min-acres').addEventListener('input', e => {
+      state.minAcres = ACRE_STEPS[+e.target.value];
+      $('min-acres-v').textContent = state.minAcres ? `${compact(state.minAcres)}+ ac` : 'any';
+      renderData();
+    });
+    $('min-frp').addEventListener('input', e => {
+      state.minFrp = FRP_STEPS[+e.target.value];
+      $('min-frp-v').textContent = `${state.minFrp}${state.minFrp ? '+' : ''} MW`;
+      renderData();
+    });
+    $('state-sel').addEventListener('change', e => { state.state = e.target.value; renderData(); });
+    $('hide-contained').addEventListener('change', e => { state.hideContained = e.target.checked; renderData(); });
+    const trackById = id => { const f = incidents.find(x => x.properties.UniqueFireIdentifier === id); if (f) track(f); };
+    $('inc-list').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) trackById(li.dataset.id); });
+    $('mine-list').addEventListener('click', e => {
+      if (e.target.id === 'clear-mine') {
+        e.preventDefault();
+        storage(s => s.removeItem('fifi_my_incidents'));
+        mine = [];
+        $('mine-list').innerHTML = '<p class="mine-empty">Cleared. <a href="/extract">Extract an ICS-204</a> to add one.</p>';
+        renderData();
+        return;
+      }
+      const item = e.target.closest('[data-mine]'); if (!item) return;
+      const m = mine[+item.dataset.mine];
+      if (m?.match) track(m.match); else toast('This incident is not in the national feed');
+    });
+    loadMine(); renderMine();
 
     // ================= tracking =================
     function perimeterFor(f) {
@@ -832,6 +1125,7 @@
 
       $('track').innerHTML = `
         <div class="tk-head">
+          <button class="btn tk-back" id="tk-back">← All fires <kbd>Esc</kbd></button>
           <div class="tk-k"><span>Tracking · ${esc(p.UniqueFireIdentifier || '')}</span><button id="tk-close" aria-label="Stop tracking">✕</button></div>
           <div class="tk-t">${esc(p.IncidentName)}</div>
           <div class="tk-sub">${esc([p.POOCounty, (p.POOState || '').replace('US-', '')].filter(Boolean).join(', '))} · ${esc(p.IncidentComplexityLevel || 'complexity n/a')} · updated ${p.ModifiedOnDateTime_dt ? Math.max(0, Math.round((Date.now() - p.ModifiedOnDateTime_dt) / 3.6e6)) + 'h ago' : '—'}</div>
@@ -855,6 +1149,16 @@
             <dt>Discovered</dt><dd>${p.FireDiscoveryDateTime ? new Date(p.FireDiscoveryDateTime).toISOString().slice(0, 10) : '—'}</dd>
           </dl>
         </div>
+        ${(m => m ? `<div class="tk-sec tk-mine">
+          <div class="h">Your ICS-204s · ${m.forms} form(s) <span>this device</span></div>
+          <div class="tiles">
+            <div class="tile"><div class="v gold">${m.resources}</div><div class="l">resources</div></div>
+            <div class="tile"><div class="v">${m.personnel}</div><div class="l">people on forms</div></div>
+            <div class="tile"><div class="v ${m.understaffed ? 'red' : ''}">${m.understaffed}</div><div class="l">understaffed</div></div>
+          </div>
+          <dl class="kv" style="margin-top:.55rem"><dt>Divisions</dt><dd>${esc((m.divisions || []).join(', ') || '—')}</dd>
+          ${m.channels?.length ? `<dt>Channels</dt><dd>${esc(m.channels.join(', '))}</dd>` : ''}</dl>
+        </div>` : '')(mineFor(f))}
         <div class="tk-sec">
           <div class="h">Satellite heat · 24 h <span>VIIRS 375 m</span></div>
           <div class="tiles">
@@ -894,6 +1198,7 @@
         <div class="tk-sec"><p class="note">Sources: NIFC WFIGS, NASA FIRMS VIIRS, Open-Meteo forecast &amp; air quality, NWS, OpenStreetMap. Not for emergency use; for evacuations follow local officials and InciWeb.</p></div>`;
 
       $('tk-close').onclick = untrack;
+      $('tk-back').onclick = untrack;
       $('tk-orbit').onclick = toggleOrbit;
       $('tk-link').onclick = () => { navigator.clipboard?.writeText(location.href).then(() => toast('Link to this fire copied')); };
       $('tk-sitrep').onclick = () => navigator.clipboard?.writeText(sitrep(f, extra, hs, frpMax)).then(() => toast('SITREP copied to clipboard'));
@@ -1032,6 +1337,7 @@
     // ================= keyboard & mobile =================
     $('rail-toggle').onclick = () => $('rail').classList.toggle('open');
     addEventListener('keydown', e => {
+      if (EMBED) return;
       if (e.target.matches('input, textarea, select')) { if (e.key === 'Escape') e.target.blur(); return; }
       const k = e.key.toLowerCase();
       if (k === 'w') setLayer('wind', !state.layers.wind);

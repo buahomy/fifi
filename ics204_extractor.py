@@ -46,7 +46,7 @@ LEGIBILITY = ["clear", "uncertain", "illegible"]
 
 # Column order of the CSV. Every row has every column, so the file lines up cleanly.
 COLUMNS = [
-    "source_file", "incident_name", "operational_period", "date_from", "date_to",
+    "source_file", "review_needed", "review_note", "incident_name", "operational_period", "date_from", "date_to",
     "branch", "division_group",
     "operations_chief", "branch_director", "div_group_supervisor", "air_attack_supervisor",
     "resource_designator", "resource_leader", "num_persons", "resource_lwd", "drop_off", "pick_up",
@@ -56,7 +56,7 @@ COLUMNS = [
     "prepared_by", "approved_by", "approval_date", "approval_time",
     "status",
     # Human-review flags (Gemini's own judgment of handwriting, not a measured probability)
-    "needs_review", "legibility", "review_note", "form_review_note",
+    "legibility", "form_review_note",
 ]
 
 
@@ -203,6 +203,7 @@ def flatten(data: dict, source_file: str) -> list[dict]:
         "approved_by": approval.get("approved_by", ""),
         "approval_date": approval.get("date", ""),
         "approval_time": approval.get("time", ""),
+        "review_needed": "N",
         "form_review_note": "; ".join(str(f) for f in (data.get("unclear_fields") or []) if f),
     })
 
@@ -234,12 +235,12 @@ def flatten(data: dict, source_file: str) -> list[dict]:
 
 
 def review_flags(item: dict) -> dict:
-    """needs_review = YES when Gemini says a row's handwriting was uncertain or illegible."""
+    """review_needed = Y when Gemini says a row's handwriting was uncertain or illegible, otherwise N."""
     legibility = str(item.get("legibility") or "").lower()
     if legibility not in LEGIBILITY:
         legibility = ""
     return {
         "legibility": legibility,
-        "needs_review": "YES" if legibility in ("uncertain", "illegible") else "",
+        "review_needed": "Y" if legibility in ("uncertain", "illegible") else "N",
         "review_note": item.get("review_note", "") if legibility != "clear" else "",
     }
