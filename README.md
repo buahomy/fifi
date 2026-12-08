@@ -42,6 +42,8 @@ One map, built entirely from public, keyless feeds. It runs full-screen at `/ops
 | **24 h replay** | Scrub or play the last 24 hours of VIIRS detections; the newest 90 minutes flare as they appear | NASA FIRMS (via `/api/hotspots`) |
 | **SITREP & links** | Copy a plain-text situation report, or a link that reopens the tracked fire (`/ops#fire=<id>`) | — |
 
+**Fixed view:** the map doesn't drag, scroll-zoom or pinch. Hovering over a fire, hotspot or warning shows its details instantly (tap on phones); clicking a fire opens its briefing; the **+/−** buttons zoom.
+
 Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fire · **/** search · **Esc** stop tracking (or the **← All fires** button).
 
 **Making the data easy to trust** (from user feedback, Dec 2026):

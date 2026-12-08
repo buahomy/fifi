@@ -334,7 +334,7 @@
 
   <div class="embed-bar">
     <span class="hud-pill"><span class="live">● LIVE</span> <b id="e-shown">loading…</b></span>
-    <span class="hud-pill coords">click a fire for details</span>
+    <span class="hud-pill coords">hover a fire for details</span>
     <a class="btn btn-fire" href="/ops" target="_top">Open full map ↗</a>
   </div>
   <div class="embed-legend"><b>Open wildfire incidents</b> (not yet 100% contained), by % contained:<br><i style="background:#ff3b30"></i>&lt;25% <i style="background:#ff8a1f"></i>25–74% <i style="background:#ffd166"></i>75–99% <i style="background:#7d8a96"></i>100%/unknown<br>Glow = satellite heat, last 24 h. <span id="e-asof"></span></div>
@@ -463,7 +463,9 @@
     map = new maplibregl.Map({
       container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-113, 40], zoom: EMBED ? 3.3 : 3.6, minZoom: 2, maxZoom: 16, maxPitch: 78, attributionControl: { compact: true },
-      cooperativeGestures: EMBED,   // on the landing page, scrolling the page shouldn't zoom the map
+      // Fixed map: no drag, scroll, pinch or double-click movement. Details show on hover; the +/- buttons zoom.
+      dragPan: false, scrollZoom: false, boxZoom: false, dragRotate: false, doubleClickZoom: false,
+      touchZoomRotate: false, touchPitch: false, keyboard: false,
     });
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
@@ -558,24 +560,55 @@
         map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
       }
+      // Hover shows details automatically; the box stays while the pointer is inside it, so its link works.
+      const HOVER_LAYERS = ['mine-ring', 'incidents', 'hotspots-pts', 'towns', 'alerts-fill'];
+      const hitAt = point => map.queryRenderedFeatures(point, { layers: HOVER_LAYERS.filter(l => map.getLayer(l)) })[0];
+      const fireOf = hit => incidents.find(x => x.properties.UniqueFireIdentifier === hit.properties.UniqueFireIdentifier);
+      let hoverKey = null, hoverClose = 0;
+      map.on('mousemove', e => {
+        const hit = hitAt(e.point);
+        if (!hit) { clearTimeout(hoverClose); hoverClose = setTimeout(hideHover, 350); return; }
+        clearTimeout(hoverClose);
+        const key = hit.layer.id + ':' + (hit.properties.UniqueFireIdentifier || hit.id || `${e.lngLat.lng.toFixed(3)},${e.lngLat.lat.toFixed(3)}`);
+        if (key !== hoverKey) { hoverKey = key; showDetails(hit, e.lngLat, true); }
+      });
+      map.getCanvas().addEventListener('mouseleave', () => { clearTimeout(hoverClose); hoverClose = setTimeout(hideHover, 350); });
+      hoverPopup.on('open', () => {
+        const el = hoverPopup.getElement();
+        el.addEventListener('mouseenter', () => clearTimeout(hoverClose));
+        el.addEventListener('mouseleave', () => { hoverClose = setTimeout(hideHover, 350); });
+      });
+      function hideHover() { hoverPopup.remove(); hoverKey = null; }
+
+      // Click (or tap on phones, which have no hover): a fire opens its briefing; anything else shows its details.
       map.on('click', e => {
-        const hit = map.queryRenderedFeatures(e.point, { layers: ['mine-ring', 'incidents', 'hotspots-pts', 'towns', 'alerts-fill'] })[0];
+        const hit = hitAt(e.point);
         if (!hit) return;
         if (hit.layer.id === 'incidents' || hit.layer.id === 'mine-ring') {
-          const f = incidents.find(x => x.properties.UniqueFireIdentifier === hit.properties.UniqueFireIdentifier);
-          if (f && EMBED) popup(f.geometry.coordinates, quickPopup(f));
-          else if (f) track(f);
+          const f = fireOf(hit);
+          if (!f) return;
+          if (EMBED) window.top.location.href = `/ops#fire=${encodeURIComponent(f.properties.UniqueFireIdentifier)}`;
+          else { hideHover(); track(f); }
+          return;
+        }
+        showDetails(hit, e.lngLat, false);
+      });
+
+      function showDetails(hit, lngLat, hover) {
+        const show = (where, html) => hover ? hoverPopup.setLngLat(where).setHTML(html).addTo(map) : popup(where, html);
+        if (hit.layer.id === 'incidents' || hit.layer.id === 'mine-ring') {
+          const f = fireOf(hit);
+          if (f) show(f.geometry.coordinates, quickPopup(f));
         } else if (hit.layer.id === 'hotspots-pts') {
           const p = hit.properties;
-          popup(e.lngLat, `<div class="pk">VIIRS hotspot · ${esc(p.sat)}</div><div class="pt">${p.frp} MW</div><div class="muted">${esc(String(p.t).replace('T', ' ').replace(/(\d{2})(\d{2})Z$/, '$1:$2 UTC'))} · ${p.dn === 'N' ? 'night' : 'day'} pass · ${({ h: 'high', n: 'nominal', l: 'low' })[p.conf] || '—'} confidence</div>`);
+          show(lngLat, `<div class="pk">VIIRS hotspot · ${esc(p.sat)}</div><div class="pt">${p.frp} MW</div><div class="muted">${esc(String(p.t).replace('T', ' ').replace(/(\d{2})(\d{2})Z$/, '$1:$2 UTC'))} · ${p.dn === 'N' ? 'night' : 'day'} pass · ${({ h: 'high', n: 'nominal', l: 'low' })[p.conf] || '—'} confidence</div>`);
         } else if (hit.layer.id === 'towns') {
-          popup(e.lngLat, `<div class="pk">In the downwind envelope</div><div class="pt">${esc(hit.properties.name)}</div><div class="muted">${hit.properties.km} km ${esc(hit.properties.dir)} of the fire</div>`);
+          show(lngLat, `<div class="pk">In the downwind envelope</div><div class="pt">${esc(hit.properties.name)}</div><div class="muted">${hit.properties.km} km ${esc(hit.properties.dir)} of the fire</div>`);
         } else {
           const p = hit.properties;
-          popup(e.lngLat, `<div class="pk">${esc(p.event)}</div><div class="pt">${esc(p.area)}</div><div class="muted">${esc(p.headline)}</div><div class="muted" style="margin-top:.3rem">Until ${esc((p.ends || '').replace('T', ' ').slice(0, 16))}</div>`);
+          show(lngLat, `<div class="pk">${esc(p.event)}</div><div class="pt">${esc(p.area)}</div><div class="muted">${esc(p.headline)}</div><div class="muted" style="margin-top:.3rem">Until ${esc((p.ends || '').replace('T', ' ').slice(0, 16))}</div>`);
         }
-      });
-      map.on('dragstart', () => { orbiting = false; syncOrbitBtn(); });
+      }
 
       mapReady = true;
       applyLayers();
@@ -585,6 +618,7 @@
     });
 
     function popup(lngLat, html) { new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(lngLat).setHTML(html).addTo(map); }
+    const hoverPopup = new maplibregl.Popup({ maxWidth: '280px', closeButton: false, closeOnClick: false, className: 'hover-pop' });
     // Landing-page popup: the quick facts, plus a way into the full briefing.
     function quickPopup(f) {
       const p = f.properties, m = mineFor(f), pct = p.PercentContained;
@@ -592,7 +626,8 @@
         <div class="pt">${esc(p.IncidentName)}</div>
         <div class="muted">${compact(p.IncidentSize)} ac · ${pct == null ? '?' : pct}% contained · ${num(p.TotalIncidentPersonnel)} personnel</div>
         ${m ? `<div class="muted" style="color:var(--gold);margin-top:.25rem">Your ICS-204s: ${m.resources} resources · ${m.personnel} people</div>` : ''}
-        <a class="pop-open" href="/ops#fire=${encodeURIComponent(p.UniqueFireIdentifier)}" target="_top">Open briefing: wind, spread, smoke →</a>`;
+        ${EMBED ? `<a class="pop-open" href="/ops#fire=${encodeURIComponent(p.UniqueFireIdentifier)}" target="_top">Open briefing: wind, spread, smoke →</a>`
+          : '<div class="muted" style="margin-top:.3rem">Click the fire for its full briefing: wind, spread, smoke.</div>'}`;
     }
 
     const LAYERS = {
