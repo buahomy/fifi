@@ -59,7 +59,7 @@ The fire-power color ramp, the intensity and confidence filters, and the heatmap
 
 An everyday air-quality page for anyone, built for wildfire-smoke season: *is the air OK to be outside today?*
 
-- **Your place:** use your location, search any city, keep up to 6 saved places, share a link (`/air?lat=…&lon=…&name=…`).
+- **Your place, automatically:** on a first visit the page asks for your location (the browser's Allow prompt) and opens straight to your air. If you allowed it before, it uses your current location on every visit, so it follows you when you travel. A city you pick on purpose stays put. Typing a city is the fallback, plus up to 6 saved places and a shareable link (`/air?lat=…&lon=…&name=…`).
 - **Right now:** the US AQI with EPA's official color, what it means in plain words, and what's driving it (smoke particles, dust, ozone or traffic).
 - **School and outdoor activities today**, from EPA AirNow guidance at today's worst forecast level during school hours: recess and PE, sports, people at higher risk, and what schools often do (move recess indoors, cancel practices, close). Schools make their own calls; the page says so.
 - **Next 3 days, hour by hour**, with school hours (Mon–Fri, 7:30 am–3:30 pm) marked, a card per day, and a **heads-up banner** when the forecast goes over 100 or 150.

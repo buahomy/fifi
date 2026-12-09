@@ -146,6 +146,7 @@
       </div>
       <div class="results" id="results"></div>
       <div class="chips" id="saved"></div>
+      <p class="note" id="loc-status"></p>
       <p class="note err hidden" id="place-err"></p>
     </section>
 
@@ -271,10 +272,10 @@
     function savedPlaces() { try { return JSON.parse(store(s => s.getItem(SAVED_KEY)) || '[]'); } catch { return []; } }
     function renderSaved() {
       const list = savedPlaces();
-      $('saved').innerHTML = list.map((p, i) => `<span class="chip ${place && p.name === place.name ? 'on' : ''}" data-i="${i}" role="button" tabindex="0">${esc(p.name)}<i data-del="${i}" title="Remove" aria-label="Remove ${esc(p.name)}">×</i></span>`).join('');
+      $('saved').innerHTML = list.map((p, i) => `<span class="chip ${place && p.name === place.name ? 'on' : ''}" data-i="${i}" role="button" tabindex="0">${p.mine ? '📍 ' : ''}${esc(p.name)}<i data-del="${i}" title="Remove" aria-label="Remove ${esc(p.name)}">×</i></span>`).join('');
     }
     function setPlace(p, { save = true } = {}) {
-      place = { name: p.name, lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) };
+      place = { name: p.name, lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3), mine: !!p.mine };
       store(s => s.setItem(PLACE_KEY, JSON.stringify(place)));
       if (save) {
         const list = savedPlaces().filter(x => x.name !== place.name);
@@ -283,7 +284,9 @@
       }
       history.replaceState(null, '', `?lat=${place.lat}&lon=${place.lon}&name=${encodeURIComponent(place.name)}`);
       $('results').innerHTML = '';
-      $('place-name').textContent = place.name;
+      $('place-name').textContent = (place.mine ? '📍 ' : '') + place.name;
+      $('place-err').classList.add('hidden');
+      $('loc-status').textContent = place.mine ? '📍 Using your current location. It updates each time you visit.' : '';
       renderSaved();
       load();
     }
@@ -312,9 +315,11 @@
     $('go').addEventListener('click', search);
     $('q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
 
-    $('locate').addEventListener('click', () => {
-      if (!navigator.geolocation) return showErr('This browser can’t share your location. Search for your city instead.');
+    // Ask the browser for the device's location (it shows its own Allow / Don't Allow prompt the first time).
+    function locate({ auto = false } = {}) {
+      if (!navigator.geolocation) { if (!auto) showErr('This browser can’t share your location. Search for your city instead.'); return; }
       $('locate').innerHTML = '<span class="spin"></span> Finding you…';
+      $('loc-status').textContent = auto ? 'Finding your location… (allow it in the browser prompt, or search below)' : '';
       navigator.geolocation.getCurrentPosition(async pos => {
         const { latitude: lat, longitude: lon } = pos.coords;
         let name = 'My location';
@@ -324,10 +329,17 @@
           if (p) name = [p.city || p.town || p.village || p.county || p.name, p.state].filter(Boolean).join(', ') || name;
         } catch { /* keep "My location" */ }
         $('locate').textContent = '📍 Use my location';
-        setPlace({ name, lat, lon });
-      }, () => { $('locate').textContent = '📍 Use my location'; showErr('Location was blocked or unavailable. Search for your city instead.'); },
-      { timeout: 12000, maximumAge: 600000 });
-    });
+        setPlace({ name, lat, lon, mine: true });
+      }, err => {
+        $('locate').textContent = '📍 Use my location';
+        $('loc-status').textContent = '';
+        if (place) return;   // already showing a saved place; stay quiet
+        showErr(err && err.code === 1
+          ? 'Location is off for this site. Type your city above, or allow location in your browser settings and press “Use my location”.'
+          : 'Couldn’t find your location. Type your city above instead.');
+      }, { timeout: 12000, maximumAge: 10 * 60 * 1000 });
+    }
+    $('locate').addEventListener('click', () => locate());
     function showErr(m) { $('place-err').textContent = m; $('place-err').classList.remove('hidden'); }
 
     // ---------- loading data ----------
@@ -499,11 +511,20 @@
     renderSaved();
     const u = new URLSearchParams(location.search);
     if (u.has('lat') && u.has('lon')) setPlace({ name: u.get('name') || 'Shared place', lat: u.get('lat'), lon: u.get('lon') });
-    else {
+    else (async () => {
       let last = null;
       try { last = JSON.parse(store(s => s.getItem(PLACE_KEY)) || 'null'); } catch {}
-      if (last) setPlace(last, { save: false });
-    }
+      let perm = 'unknown';
+      try { perm = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { /* older browsers */ }
+      // A city the visitor picked on purpose stays put; otherwise follow the device.
+      if (last && !last.mine) return setPlace(last, { save: false });
+      if (last) setPlace(last, { save: false });              // show the last reading right away…
+      if (perm === 'denied') {
+        if (!last) showErr('Location is off for this site. Type your city above, or allow location in your browser settings.');
+        return;
+      }
+      locate({ auto: true });                                  // …then refresh it from the current location (asks the first time)
+    })();
   })();
   </script>
 </body>
