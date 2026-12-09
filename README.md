@@ -55,9 +55,21 @@ Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fir
 
 The fire-power color ramp, the intensity and confidence filters, and the heatmap-to-points crossfade are adapted from the MIT-licensed [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view), which also inspired the wind, tracking and replay views.
 
-## Air Today (`/air`)
+## Today (`/today`, also `/air`)
 
-An everyday air-quality page for anyone, built for wildfire-smoke season: *is the air OK to be outside today?*
+An everyday page for students and anyone else: *what do I need today?* It installs to the phone home screen like an app.
+
+**Morning brief** (top of the page), for the rest of today (or tomorrow, late at night):
+- **Now:** temperature, feels-like, conditions, high/low and wind.
+- **What to wear:** from the coldest/hottest feels-like (bundle up ≤ 20°F, warm coat ≤ 35°F, jacket ≤ 50°F, hot ≥ 90°F).
+- **Rain or snow likely** for the first stretch with a 40%+ chance, with the time window.
+- **Icy sidewalks possible** when it's at or below freezing after wet weather in the last 12 hours, or with freezing rain or drizzle.
+- **Gusty** (gusts ≥ 30 mph), **UV** (≥ 6: sunscreen), **air quality**, and **sunrise/sunset** ("dark early, bring a light if you bike").
+- **Best time to be outside:** each daylight hour is scored on comfort (closest to 62°F feels-like), rain chance, gusts, AQI and daylight; the best 2-hour block wins, and tomorrow is chosen if today's remaining daylight is clearly worse. If nothing scores well: "no great window, good day for an indoor workout".
+- **Tomorrow** in one line.
+- **Add to home screen:** a web app manifest, icons and a small service worker (`public/sw.js`, network-first, never caches live data). Android/Chrome shows an install button; iPhone shows the Share → Add to Home Screen steps.
+
+Below the brief, the air-quality tools:
 
 - **Your place, automatically:** on a first visit the page asks for your location (the browser's Allow prompt) and opens straight to your air. If you allowed it before, it uses your current location on every visit, so it follows you when you travel. A city you pick on purpose stays put. Typing a city is the fallback, plus up to 6 saved places and a shareable link (`/air?lat=…&lon=…&name=…`).
 - **Right now:** the US AQI with EPA's official color, what it means in plain words, and what's driving it (smoke particles, dust, ozone or traffic).
@@ -69,6 +81,7 @@ An everyday air-quality page for anyone, built for wildfire-smoke season: *is th
 
 | Data | Source | Key? |
 |---|---|---|
+| Weather now + 48 h hourly (temperature, feels-like, rain/snow chance, gusts, UV, sunrise/sunset) | [Open-Meteo Forecast API](https://open-meteo.com/en/docs) | No |
 | US AQI now + 4-day hourly forecast | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (Copernicus CAMS model) | No |
 | City search | Open-Meteo geocoding | No |
 | Place name for "use my location" | Photon (OpenStreetMap) reverse geocoding | No |

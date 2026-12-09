@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>fifi · Air Today</title>
+  <title>fifi · Today</title>
   <meta name="description" content="Is the air OK to be outside today? Live AQI, a 3-day forecast with school hours highlighted, nearby wildfires, and what to do when air quality is high.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌫️</text></svg>">
+  <link rel="icon" href="/icon-192.png" type="image/png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0b0806">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="fifi Today">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
@@ -116,6 +122,23 @@
     .tips { display: grid; gap: 0.45rem; padding-left: 1.1rem; color: var(--text); font-size: 0.92rem; }
     .tips li::marker { color: var(--accent-2); }
 
+    .brief-card { border-color: #5a3a24; }
+    .wx-now { display: flex; align-items: center; gap: 0.9rem; }
+    .wx-ico { font-size: 2.6rem; line-height: 1; }
+    .wx-t { font-family: var(--mono); font-size: 2rem; font-weight: 600; line-height: 1.1; }
+    .wx-t small { font-size: 0.9rem; color: var(--muted); font-weight: 400; }
+    .wx-d { color: var(--muted); font-size: 0.9rem; }
+    .best { display: grid; gap: 0.1rem; margin-top: 0.9rem; padding: 0.7rem 0.9rem; border-radius: 10px; background: rgba(52, 208, 122, 0.08); border: 1px solid rgba(52, 208, 122, 0.35); }
+    .best.low { background: rgba(251, 191, 36, 0.08); border-color: rgba(251, 191, 36, 0.35); }
+    .best .k { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .best b { font-size: 1.15rem; }
+    .best span:last-child { color: var(--muted); font-size: 0.86rem; }
+    .tips2 { list-style: none; display: grid; gap: 0.45rem; margin-top: 0.9rem; }
+    .tips2 li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.4rem; font-size: 0.93rem; padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--surface-2); border-left: 3px solid var(--border); }
+    .tips2 li.ok { border-left-color: #34d07a; } .tips2 li.warn { border-left-color: #fbbf24; } .tips2 li.bad { border-left-color: #f87171; }
+    .tips2 .ti { text-align: center; }
+    .tmrw { margin-top: 0.8rem; color: var(--muted); font-size: 0.88rem; }
+    .install-row { display: flex; gap: 0.7rem; align-items: center; flex-wrap: wrap; margin-top: 0.8rem; }
     .alert-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
     select.field { flex: 0 1 auto; }
     footer { color: var(--dim); font-size: 0.78rem; padding: 1.75rem 0 2.5rem; line-height: 1.6; }
@@ -127,14 +150,14 @@
 <body>
   <div class="wrap">
     <div class="topnav">
-      <a class="brand" href="/">🔥 <b>fifi</b> // air today</a>
+      <a class="brand" href="/">🔥 <b>fifi</b> // today</a>
       <nav><a href="/ops">Fire map</a><a class="hide-sm" href="/extract">Extract ICS-204</a></nav>
     </div>
 
     <header class="hero">
-      <div class="kicker">Air quality // every day</div>
-      <h1>Is the air OK to be outside today?</h1>
-      <p class="lede">The air quality right now, what it means for school, sports and your commute, and the next three days hour by hour. Built for wildfire-smoke season, useful any day.</p>
+      <div class="kicker">Today // weather + air, every day</div>
+      <h1>What do I need today?</h1>
+      <p class="lede">A quick morning brief for your walk to class: what to wear, when it will rain, icy sidewalks, the best time to be outside, and whether the air is OK. Built for wildfire-smoke season, useful every day.</p>
     </header>
 
     <section class="card" aria-label="Choose a place">
@@ -151,6 +174,15 @@
     </section>
 
     <div id="content" class="hidden">
+      <section class="card brief-card" aria-live="polite" aria-label="Today's brief">
+        <div class="card-h">Today's brief <span id="brief-when"></span></div>
+        <div id="brief"></div>
+        <div class="install-row">
+          <button class="btn hidden" id="install">📲 Add to home screen</button>
+          <span class="note hidden" id="install-tip" style="margin:0">On iPhone or iPad: tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>.</span>
+        </div>
+      </section>
+
       <section class="card now" aria-live="polite">
         <div class="dial"><div><b id="aqi">–</b><small>US AQI</small></div></div>
         <div>
@@ -347,15 +379,20 @@
       if (!place) return;
       $('content').classList.remove('hidden');
       $('level').textContent = 'Loading…'; $('level-sub').textContent = ''; $('aqi').textContent = '…';
+      $('brief').innerHTML = '<p class="note"><span class="spin"></span> Checking today’s weather…</p>';
+      const weather = loadWeather().catch(() => { wx = null; });
       try {
         data = await fetchJson(`${AQ}?latitude=${place.lat}&longitude=${place.lon}&timezone=auto&forecast_days=4`
           + '&current=us_aqi,us_aqi_pm2_5,us_aqi_pm10,us_aqi_ozone,us_aqi_nitrogen_dioxide,pm2_5&hourly=us_aqi,pm2_5');
         render();
       } catch {
+        data = null;
         $('level').textContent = 'Air quality data is unavailable right now';
         $('level-sub').textContent = 'Please try again in a few minutes, or check AirNow.gov.';
         $('aqi').textContent = '–';
       }
+      await weather;
+      renderBrief();
       loadFires();
     }
 
@@ -371,7 +408,7 @@
         .filter(([k]) => c[k] != null).sort((a, b) => c[b[0]] - c[a[0]]);
       const updated = c.time ? `${hourLabel(parts(c.time).h)} local time` : '';
       $('meta').innerHTML = `${drivers.length ? `Main driver: <b>${esc(drivers[0][1])}</b> · ` : ''}${c.pm2_5 != null ? `PM2.5 <b>${(+c.pm2_5).toFixed(1)} µg/m³</b> · ` : ''}Updated <b>${esc(updated)}</b> · ${esc(place.name)}`;
-      document.title = isNaN(aqi) ? 'fifi · Air Today' : `AQI ${aqi} · ${L.name} · ${place.name}`;
+      document.title = isNaN(aqi) ? 'fifi · Today' : `${place.name} · AQI ${aqi} · fifi Today`;
 
       // Hourly forecast from "now" for 72 h
       const h = data.hourly || { time: [], us_aqi: [] };
@@ -454,6 +491,148 @@
         <span class="r" style="background:${L.color};color:${L.ink}">${ranges[i]}</span>
         <span class="t"><b>${esc(L.name)}${cur === L ? ' · now' : ''}</b><span>${esc(L.sub)}</span></span></div>`).join('');
     }
+
+
+    // ---------- morning brief: what do I need today? ----------
+    const WX = 'https://api.open-meteo.com/v1/forecast';
+    let wx = null;
+    const WMO = { 0: ['☀️', 'Clear'], 1: ['🌤️', 'Mostly clear'], 2: ['⛅', 'Partly cloudy'], 3: ['☁️', 'Cloudy'], 45: ['🌫️', 'Fog'], 48: ['🌫️', 'Freezing fog'],
+      51: ['🌦️', 'Light drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌧️', 'Heavy drizzle'], 56: ['🧊', 'Freezing drizzle'], 57: ['🧊', 'Freezing drizzle'],
+      61: ['🌧️', 'Light rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy rain'], 66: ['🧊', 'Freezing rain'], 67: ['🧊', 'Freezing rain'],
+      71: ['🌨️', 'Light snow'], 73: ['🌨️', 'Snow'], 75: ['❄️', 'Heavy snow'], 77: ['🌨️', 'Snow grains'], 80: ['🌦️', 'Showers'], 81: ['🌧️', 'Showers'],
+      82: ['⛈️', 'Heavy showers'], 85: ['🌨️', 'Snow showers'], 86: ['❄️', 'Heavy snow showers'], 95: ['⛈️', 'Thunderstorm'], 96: ['⛈️', 'Thunderstorm, hail'], 99: ['⛈️', 'Thunderstorm, hail'] };
+    const wmo = c => WMO[c] || ['🌡️', 'Weather'];
+    const FREEZING = new Set([56, 57, 66, 67]);
+    const SNOWY = new Set([71, 73, 75, 77, 85, 86]);
+    const span = (a, b) => `${hourLabel(a.p.h)}–${hourLabel((b.p.h + 1) % 24)}`;
+
+    async function loadWeather() {
+      wx = await fetchJson(`${WX}?latitude=${place.lat}&longitude=${place.lon}&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch`
+        + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day'
+        + '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m,uv_index,is_day'
+        + '&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max,weather_code'
+        + '&past_hours=12&forecast_hours=48&forecast_days=2');
+    }
+
+    function renderBrief() {
+      const box = $('brief');
+      if (!wx || !wx.current) { box.innerHTML = '<p class="note">The weather forecast is unavailable right now. Air quality below is still current.</p>'; return; }
+      const c = wx.current, H = wx.hourly, D = wx.daily;
+      const aqiAt = {};
+      if (data?.hourly) data.hourly.time.forEach((t, i) => { aqiAt[t] = data.hourly.us_aqi[i]; });
+      const all = H.time.map((t, i) => ({ t, p: parts(t), temp: H.temperature_2m[i], feels: H.apparent_temperature[i], pop: H.precipitation_probability[i] ?? 0,
+        precip: H.precipitation[i] ?? 0, snow: H.snowfall[i] ?? 0, code: H.weather_code[i], gust: H.wind_gusts_10m[i] ?? 0, uv: H.uv_index[i] ?? 0, day: H.is_day[i], aqi: aqiAt[t] }));
+      const nowKey = c.time.slice(0, 13) + ':00';
+      const nowIdx = Math.max(0, all.findIndex(x => x.t === nowKey));
+      const past = all.slice(Math.max(0, nowIdx - 12), nowIdx);
+      const today = all[nowIdx].p.date;
+      // "The rest of my day": now until 10 pm; late at night, tomorrow 7 am–10 pm.
+      let win = all.slice(nowIdx).filter(x => x.p.date === today && x.p.h <= 22);
+      let label = 'today';
+      if (win.length < 2) { win = all.filter(x => x.p.date > today && x.p.h >= 7 && x.p.h <= 22).slice(0, 16); label = 'tomorrow'; }
+      const tips = [];
+      const add = (icon, text, tone = '') => tips.push(`<li class="${tone}"><span class="ti">${icon}</span><span>${text}</span></li>`);
+
+      // What to wear
+      const minF = Math.min(...win.map(x => x.feels)), maxF = Math.max(...win.map(x => x.feels));
+      if (maxF >= 90) add('🥵', `<b>Hot</b>: feels like up to ${Math.round(maxF)}°F. Water, shade, light clothes.`, 'warn');
+      if (minF <= 20) add('🧣', `<b>Bundle up</b>: heavy coat, hat and gloves. Feels like ${Math.round(minF)}°F at the coldest.`, 'warn');
+      else if (minF <= 35) add('🧥', `<b>Warm coat</b>: feels like ${Math.round(minF)}°F at the coldest.`);
+      else if (minF <= 50) add('🧥', `<b>Jacket weather</b>: feels like ${Math.round(minF)}–${Math.round(maxF)}°F.`);
+      else if (maxF < 90) add('👕', `<b>Light layers</b>: feels like ${Math.round(minF)}–${Math.round(maxF)}°F.`);
+
+      // Rain / snow: the first stretch with a 40%+ chance
+      const wetIdx = win.findIndex(x => x.pop >= 40);
+      if (wetIdx >= 0) {
+        let end = wetIdx; while (end + 1 < win.length && win[end + 1].pop >= 40) end++;
+        const block = win.slice(wetIdx, end + 1), peak = Math.max(...block.map(x => x.pop));
+        const kind = block.some(x => FREEZING.has(x.code)) ? 'Freezing rain' : block.some(x => x.snow > 0 || SNOWY.has(x.code)) ? 'Snow' : 'Rain';
+        const icon = kind === 'Rain' ? '☔' : kind === 'Snow' ? '🌨️' : '🧊';
+        add(icon, `<b>${kind} likely ${span(block[0], block[block.length - 1])}</b> (${peak}%)${kind === 'Rain' ? ': bring an umbrella or rain jacket' : ': give yourself extra time'}.`, kind === 'Rain' ? '' : 'warn');
+      } else add('🌂', `<b>Dry ${label}</b>: no umbrella needed.`, 'ok');
+
+      // Icy sidewalks: at/below freezing after wet weather in the last 12 h, or freezing rain/drizzle
+      const wetBefore = past.some(x => x.precip > 0.01 || x.snow > 0) || win.some(x => x.precip > 0.01);
+      const icy = win.filter(x => (x.temp <= 32 && wetBefore) || FREEZING.has(x.code));
+      if (icy.length) add('⚠️', `<b>Icy sidewalks possible ${span(icy[0], icy[icy.length - 1])}</b>: watch your step, and take it slow on a bike.`, 'bad');
+
+      // Wind
+      const gusty = win.reduce((a, b) => (b.gust > a.gust ? b : a), win[0]);
+      if (gusty.gust >= 30) add('💨', `<b>Gusty</b>: up to ${Math.round(gusty.gust)} mph around ${hourLabel(gusty.p.h)}. Careful biking.`, 'warn');
+
+      // UV
+      const sunny = win.filter(x => x.uv >= 6);
+      if (sunny.length) add('🧴', `<b>UV ${Math.round(Math.max(...sunny.map(x => x.uv)))}</b> from ${span(sunny[0], sunny[sunny.length - 1])}: wear sunscreen.`, 'warn');
+
+      // Air
+      const curAqi = Math.round(data?.current?.us_aqi ?? NaN);
+      if (!isNaN(curAqi)) { const L = levelOf(curAqi); add(curAqi > 100 ? '😷' : '🌬️', `<b>Air: ${esc(L.name)}</b> (AQI ${curAqi})${curAqi > 100 ? ': see school and activity guidance below.' : '.'}`, curAqi > 150 ? 'bad' : curAqi > 100 ? 'warn' : 'ok'); }
+
+      // Daylight
+      const si = D.time.indexOf(today);
+      if (si >= 0) add('🌅', `Sunrise <b>${hourMin(D.sunrise[si])}</b> · sunset <b>${hourMin(D.sunset[si])}</b>${parts(D.sunset[si]).h < 17 ? ': dark early, bring a light if you bike' : ''}.`);
+
+      // Best 2-hour window to be outside
+      const score = x => {
+        let s = 100 - Math.abs(x.feels - 62) * 1.2 - x.pop * 0.8 - Math.max(0, x.gust - 15) * 1.5;
+        if (x.aqi != null && x.aqi > 50) s -= (x.aqi - 50) * 0.6;
+        if (!x.day) s -= 30;
+        return s;
+      };
+      const bestIn = pool => {
+        let best = null;
+        for (let i = 0; i + 1 < pool.length; i++) {
+          if (pool[i + 1].p.h !== (pool[i].p.h + 1) % 24) continue;
+          const s = (score(pool[i]) + score(pool[i + 1])) / 2;
+          if (!best || s > best.s) best = { s, a: pool[i], b: pool[i + 1] };
+        }
+        return best;
+      };
+      // Today's remaining daylight vs tomorrow's: prefer today unless tomorrow is clearly better.
+      const bestToday = bestIn(win.filter(x => x.day));
+      const bestTomorrow = bestIn(all.filter(x => x.p.date > today && x.day).slice(0, 12));
+      const best = !bestToday ? bestTomorrow : !bestTomorrow ? bestToday
+        : (bestTomorrow.s - bestToday.s > 12 || (bestToday.a.pop >= 40 && bestTomorrow.a.pop < 40)) ? bestTomorrow : bestToday;
+      let bestHtml = '';
+      if (best) {
+        const when = `${best.a.p.date === today ? '' : 'Tomorrow '}${span(best.a, best.b)}`;
+        const facts = [`${Math.round((best.a.temp + best.b.temp) / 2)}°F`, best.a.pop >= 30 ? `${best.a.pop}% rain` : 'dry', best.a.aqi != null ? `AQI ${Math.round(best.a.aqi)}` : ''].filter(Boolean).join(', ');
+        bestHtml = best.s < 25
+          ? `<div class="best low"><span class="k">Best time to be outside</span><b>No great window</b><span>Even the best stretch (${when}) is rough. Good day for an indoor workout.</span></div>`
+          : `<div class="best"><span class="k">Best time to be outside</span><b>${when}</b><span>${facts}. Good for a run, walk or errand.${best.a.p.date !== today && bestToday ? ' (Today’s remaining daylight looks worse.)' : ''}</span></div>`;
+      }
+
+      // Tomorrow
+      const ti = D.time.findIndex(t => t > today);
+      const tomorrow = ti >= 0 ? `<p class="tmrw">Tomorrow: ${wmo(D.weather_code[ti])[0]} ${esc(wmo(D.weather_code[ti])[1])}, ${Math.round(D.temperature_2m_max[ti])}° / ${Math.round(D.temperature_2m_min[ti])}°${(D.precipitation_probability_max[ti] ?? 0) >= 40 ? ` · ${D.precipitation_probability_max[ti]}% chance of rain or snow` : ''}</p>` : '';
+
+      const [icon, desc] = wmo(c.weather_code);
+      box.innerHTML = `
+        <div class="wx-now"><span class="wx-ico">${icon}</span>
+          <div><div class="wx-t">${Math.round(c.temperature_2m)}°F <small>feels like ${Math.round(c.apparent_temperature)}°</small></div>
+          <div class="wx-d">${esc(desc)}${si >= 0 ? ` · High ${Math.round(D.temperature_2m_max[si])}° / Low ${Math.round(D.temperature_2m_min[si])}°` : ''} · wind ${Math.round(c.wind_speed_10m)} mph</div></div></div>
+        ${bestHtml}
+        <ul class="tips2">${tips.join('')}</ul>
+        ${tomorrow}`;
+      $('brief-when').textContent = label === 'today' ? `for the rest of today · ${hourLabel(all[nowIdx].p.h)} local` : 'for tomorrow';
+    }
+    const hourMin = t => { const p = parts(t), m = t.slice(14, 16); return `${p.h % 12 || 12}:${m} ${p.h < 12 ? 'am' : 'pm'}`; };
+
+    // ---------- add to home screen ----------
+    let installEvt = null;
+    const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(); });
+    function showInstall() {
+      if (standalone()) return;
+      if (installEvt || isIOS) $('install').classList.remove('hidden');
+    }
+    $('install').addEventListener('click', async () => {
+      if (installEvt) { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('install').classList.add('hidden'); return; }
+      $('install-tip').classList.toggle('hidden');
+    });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    showInstall();
 
     // ---------- nearby wildfires ----------
     const toRad = d => d * Math.PI / 180;

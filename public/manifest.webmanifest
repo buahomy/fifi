@@ -1,0 +1,15 @@
+{
+  "name": "fifi Today: weather + air",
+  "short_name": "fifi Today",
+  "description": "What do I need today? Weather, icy sidewalks, the best time to be outside, and air quality for your location.",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0806",
+  "theme_color": "#0b0806",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

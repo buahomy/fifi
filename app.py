@@ -108,8 +108,16 @@ def extract_page():
 
 
 @app.get("/air")
+@app.get("/today")
 def air_page():
     return send_from_directory(PUBLIC, "air.html")
+
+
+# Home-screen install files (Vercel serves public/ directly; this covers local runs).
+@app.get("/<any('manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'):name>")
+def app_files(name):
+    mime = {"webmanifest": "application/manifest+json", "js": "text/javascript"}.get(name.rsplit(".", 1)[-1])
+    return send_from_directory(PUBLIC, name, mimetype=mime)
 
 
 @app.get("/ops")
