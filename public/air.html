@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fifi · Air Today</title>
+  <meta name="description" content="Is the air OK to be outside today? Live AQI, a 3-day forecast with school hours highlighted, nearby wildfires, and what to do when air quality is high.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌫️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0806; --surface: #150f0b; --surface-2: #211710; --border: #3a271b; --border-soft: #2a1c13;
+      --text: #f4ebe3; --muted: #a8907f; --dim: #6f5c4f; --accent: #ff5a1f; --accent-2: #ff8a3d;
+      --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius: 12px;
+      --aqi: #6f5c4f;   /* set from the current AQI level */
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.5; min-height: 100vh; }
+    a { color: var(--accent-2); }
+    button { font: inherit; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+
+    .topnav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 0;
+      font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+    .topnav a { color: var(--muted); text-decoration: none; }
+    .topnav a:hover { color: var(--text); }
+    .topnav .brand { color: var(--text); font-weight: 600; }
+    .topnav .brand b { color: var(--accent); }
+    .topnav nav { display: flex; gap: 1.1rem; }
+    @media (max-width: 640px) { .topnav nav a.hide-sm { display: none; } }
+
+    .hero { padding: 1.25rem 0 0.5rem; }
+    .kicker { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.1; margin-top: 0.4rem; }
+    .lede { color: var(--muted); margin-top: 0.5rem; max-width: 620px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.15rem 1.2rem; margin-top: 1rem; }
+    .card-h { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.7rem; display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+    .card-h span { text-transform: none; letter-spacing: 0.02em; color: var(--dim); }
+
+    /* place picker */
+    .place-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .field { flex: 1 1 220px; min-width: 0; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 0.8rem; font-size: 1rem; }
+    .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.7rem 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.92rem; white-space: nowrap; }
+    .btn:hover { border-color: var(--accent-2); }
+    .btn-fire { background: linear-gradient(135deg, var(--accent), #d62e00); border-color: transparent; color: #fff; }
+    .results { margin-top: 0.5rem; display: grid; gap: 0.35rem; }
+    .results button { text-align: left; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 0.55rem 0.75rem; cursor: pointer; }
+    .results button:hover { border-color: var(--accent-2); }
+    .results small { color: var(--muted); }
+    .chips { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.7rem; }
+    .chip { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--border); border-radius: 999px; padding: 0.3rem 0.4rem 0.3rem 0.75rem; font-size: 0.82rem; color: var(--text); background: transparent; cursor: pointer; }
+    .chip.on { border-color: var(--accent); background: rgba(255, 90, 31, 0.12); }
+    .chip i { font-style: normal; color: var(--dim); padding: 0 0.3rem; border-radius: 999px; }
+    .chip i:hover { color: var(--text); background: var(--surface-2); }
+    .note { font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem; }
+    .err { color: #fca5a5; }
+
+    /* the big reading */
+    .now { display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; align-items: center; border-color: var(--aqi); box-shadow: 0 0 0 1px var(--aqi) inset, 0 0 40px color-mix(in srgb, var(--aqi) 22%, transparent); }
+    .dial { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+      background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--aqi) 35%, transparent), transparent 70%); border: 6px solid var(--aqi); }
+    .dial b { display: block; font-family: var(--mono); font-size: 2.9rem; line-height: 1; }
+    .dial small { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em; color: var(--muted); }
+    .level { font-size: clamp(1.3rem, 4vw, 1.75rem); font-weight: 700; line-height: 1.15; }
+    .level-sub { color: var(--muted); margin-top: 0.3rem; }
+    .meta { font-family: var(--mono); font-size: 0.72rem; color: var(--dim); margin-top: 0.6rem; }
+    .meta b { color: var(--muted); font-weight: 600; }
+    @media (max-width: 560px) { .now { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+    .banner { margin-top: 1rem; border-radius: var(--radius); padding: 0.85rem 1rem; border: 1px solid; font-size: 0.95rem; }
+    .banner b { font-weight: 700; }
+
+    /* school & activities */
+    .verdicts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.6rem; }
+    .verdict { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 0.8rem 0.9rem; }
+    .verdict .k { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .verdict .v { font-weight: 700; margin-top: 0.25rem; }
+    .verdict .s { font-size: 0.84rem; color: var(--muted); margin-top: 0.2rem; }
+    .ok { color: #4ade80; } .warn { color: #fbbf24; } .bad { color: #f87171; }
+
+    /* forecast */
+    .fc { position: relative; height: 150px; display: flex; align-items: flex-end; gap: 1px; padding-top: 18px; }
+    .fc .bar { flex: 1; min-width: 2px; border-radius: 2px 2px 0 0; position: relative; }
+    .fc .bar.school::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 5px; background: rgba(255,255,255,0.28); }
+    .fc .bar.nowbar { outline: 2px solid var(--text); outline-offset: 1px; }
+    .fc .day { position: absolute; top: 0; font-family: var(--mono); font-size: 0.64rem; color: var(--muted); border-left: 1px dashed var(--border); padding-left: 4px; height: 100%; pointer-events: none; }
+    .fc-tip { font-family: var(--mono); font-size: 0.75rem; color: var(--text); min-height: 1.2em; margin-top: 16px; }
+    .fc-legend { display: flex; gap: 0.9rem; flex-wrap: wrap; font-size: 0.72rem; color: var(--muted); margin-top: 0.5rem; }
+    .fc-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.3rem; vertical-align: -1px; }
+    .days { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.5rem; margin-top: 0.9rem; }
+    .daycard { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 0.65rem 0.8rem; border-top: 4px solid var(--c, var(--border)); }
+    .daycard .d { font-weight: 700; }
+    .daycard .s { font-size: 0.8rem; color: var(--muted); }
+
+    /* fires */
+    .fires { list-style: none; }
+    .fires li { display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 0.75rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--border-soft); }
+    .fires li:last-child { border-bottom: none; }
+    .fires .n { font-weight: 600; }
+    .fires .s { font-size: 0.8rem; color: var(--muted); grid-column: 1 / -1; }
+    .fires .d { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-align: right; }
+
+    /* scale + tips */
+    .scale { display: grid; gap: 0.35rem; }
+    .scale-row { display: grid; grid-template-columns: 90px 1fr; gap: 0.75rem; align-items: center; font-size: 0.86rem; padding: 0.35rem 0.5rem; border-radius: 8px; }
+    .scale-row.cur { background: var(--surface-2); outline: 1px solid var(--border); }
+    .scale-row .r { font-family: var(--mono); font-weight: 600; text-align: center; border-radius: 6px; padding: 0.2rem 0; color: #111; }
+    .scale-row .t b { display: block; }
+    .scale-row .t span { color: var(--muted); }
+    .tips { display: grid; gap: 0.45rem; padding-left: 1.1rem; color: var(--text); font-size: 0.92rem; }
+    .tips li::marker { color: var(--accent-2); }
+
+    .alert-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+    select.field { flex: 0 1 auto; }
+    footer { color: var(--dim); font-size: 0.78rem; padding: 1.75rem 0 2.5rem; line-height: 1.6; }
+    .hidden { display: none !important; }
+    .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: s 0.7s linear infinite; vertical-align: -2px; }
+    @keyframes s { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topnav">
+      <a class="brand" href="/">🔥 <b>fifi</b> // air today</a>
+      <nav><a href="/ops">Fire map</a><a class="hide-sm" href="/extract">Extract ICS-204</a></nav>
+    </div>
+
+    <header class="hero">
+      <div class="kicker">Air quality // every day</div>
+      <h1>Is the air OK to be outside today?</h1>
+      <p class="lede">The air quality right now, what it means for school, sports and your commute, and the next three days hour by hour. Built for wildfire-smoke season, useful any day.</p>
+    </header>
+
+    <section class="card" aria-label="Choose a place">
+      <div class="card-h">Your place <span id="place-name"></span></div>
+      <div class="place-row">
+        <input class="field" id="q" type="search" placeholder="Search a city or town…" autocomplete="off" aria-label="Search a city or town">
+        <button class="btn" id="go">Search</button>
+        <button class="btn btn-fire" id="locate">📍 Use my location</button>
+      </div>
+      <div class="results" id="results"></div>
+      <div class="chips" id="saved"></div>
+      <p class="note err hidden" id="place-err"></p>
+    </section>
+
+    <div id="content" class="hidden">
+      <section class="card now" aria-live="polite">
+        <div class="dial"><div><b id="aqi">–</b><small>US AQI</small></div></div>
+        <div>
+          <div class="level" id="level">–</div>
+          <div class="level-sub" id="level-sub"></div>
+          <div class="meta" id="meta"></div>
+        </div>
+      </section>
+
+      <div class="banner hidden" id="heads-up" role="status"></div>
+
+      <section class="card" aria-label="School and outdoor activities">
+        <div class="card-h">Today: school &amp; outdoor activities <span>EPA AirNow guidance</span></div>
+        <div class="verdicts" id="verdicts"></div>
+        <p class="note">Schools, teams and districts make their own calls, so check their announcements. This shows what EPA's guidance suggests at today's worst forecast level during school hours.</p>
+      </section>
+
+      <section class="card" aria-label="Three-day forecast">
+        <div class="card-h">Next 3 days, hour by hour <span id="fc-range"></span></div>
+        <div class="fc" id="fc" role="img" aria-label="Hourly AQI forecast"></div>
+        <div class="fc-tip" id="fc-tip">Hover or tap a bar for that hour.</div>
+        <div class="fc-legend"><span><i style="background:rgba(255,255,255,0.28);height:5px;vertical-align:2px"></i>School hours (Mon–Fri, 7:30 am–3:30 pm)</span><span><i style="background:none;outline:2px solid var(--text)"></i>Now</span></div>
+        <div class="days" id="days"></div>
+      </section>
+
+      <section class="card" aria-label="Nearby wildfires">
+        <div class="card-h">Wildfires nearby <span>open US incidents within 300 miles · NIFC</span></div>
+        <ul class="fires" id="fires"><li><span class="s">Checking…</span></li></ul>
+        <p class="note">Smoke can travel hundreds of miles, so a far-away fire can still affect your air. <a href="https://fire.airnow.gov/" target="_blank" rel="noopener">See the official Fire &amp; Smoke Map ↗</a></p>
+      </section>
+
+      <section class="card" aria-label="Alert">
+        <div class="card-h">Alert me <span>while this page is open</span></div>
+        <div class="alert-row">
+          <select class="field" id="alert-level" aria-label="Alert level">
+            <option value="0">Off</option>
+            <option value="101">When AQI is over 100 (sensitive groups)</option>
+            <option value="151">When AQI is over 150 (unhealthy for everyone)</option>
+            <option value="201">When AQI is over 200 (very unhealthy)</option>
+          </select>
+          <span class="note" id="alert-note" style="margin:0"></span>
+        </div>
+      </section>
+
+      <section class="card" aria-label="What the numbers mean">
+        <div class="card-h">What the numbers mean <span><a href="https://www.airnow.gov/aqi/aqi-basics/" target="_blank" rel="noopener">AirNow AQI basics ↗</a></span></div>
+        <div class="scale" id="scale"></div>
+      </section>
+
+      <section class="card" aria-label="What to do when it is high">
+        <div class="card-h">When the air is bad <span><a href="https://document.airnow.gov/air-quality-guide-for-particle-pollution.pdf" target="_blank" rel="noopener">EPA guide ↗</a></span></div>
+        <ul class="tips">
+          <li><b>Move it inside, or make it lighter and shorter.</b> Walk instead of run; take more breaks.</li>
+          <li><b>Keep indoor air clean:</b> close windows and doors, run a HEPA air purifier, or set your HVAC to recirculate with a good filter.</li>
+          <li><b>Masks:</b> a well-fitted N95 or KN95 helps with smoke. Cloth and surgical masks don't filter it well.</li>
+          <li><b>Check on people at higher risk:</b> kids, older adults, pregnant people, and anyone with asthma or heart or lung conditions.</li>
+          <li><b>Feeling chest tightness, wheezing or trouble breathing?</b> Get indoors and follow your care plan. Call 911 in an emergency.</li>
+        </ul>
+      </section>
+    </div>
+
+    <footer>
+      Readings and forecasts are <b>modeled</b> (US AQI from <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo</a>, using the Copernicus CAMS air-quality model) for an area a few miles across, so they can differ from the nearest monitor. For official readings see <a href="https://www.airnow.gov/" target="_blank" rel="noopener">AirNow.gov</a>; for schools, EPA's <a href="https://www.airnow.gov/air-quality-flag-program/schools" target="_blank" rel="noopener">Air Quality Flag Program</a>. Wildfires: NIFC WFIGS. City search: Open-Meteo geocoding. Your place is saved only in this browser.
+    </footer>
+  </div>
+
+  <script>
+  (() => {
+    const AQ = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+    const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
+    const REVERSE = 'https://photon.komoot.io/reverse';
+    const WFIGS = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query';
+    const PLACE_KEY = 'fifi_air_place', SAVED_KEY = 'fifi_air_saved', ALERT_KEY = 'fifi_air_alert';
+
+    // EPA US AQI levels, official colors, and plain-language guidance (EPA AirNow activity guidance).
+    const LEVELS = [
+      { max: 50, name: 'Good', color: '#00e400', ink: '#0b0806',
+        sub: 'Air is clean. A great day to be outside.',
+        recess: ['ok', 'Outdoor recess and PE: go for it'], sports: ['ok', 'Practices and games: normal'], sensitive: ['ok', 'No special precautions'],
+        school: 'No changes expected.' },
+      { max: 100, name: 'Moderate', color: '#ffff00', ink: '#0b0806',
+        sub: 'Fine for most people. Unusually sensitive people may want to take it easier outside.',
+        recess: ['ok', 'Outdoor recess and PE: fine'], sports: ['ok', 'Practices and games: normal'], sensitive: ['warn', 'Unusually sensitive people: lighter, shorter activity'],
+        school: 'Usually no changes.' },
+      { max: 150, name: 'Unhealthy for sensitive groups', color: '#ff7e00', ink: '#0b0806',
+        sub: 'Kids, older adults, and people with asthma or heart or lung conditions should cut back on long or hard outdoor activity.',
+        recess: ['warn', 'Recess and PE: sensitive students may stay in'], sports: ['warn', 'Practices: more breaks, lighter workouts'], sensitive: ['bad', 'Sensitive groups: limit long or hard activity outside'],
+        school: 'Some schools move recess or PE indoors for sensitive students.' },
+      { max: 200, name: 'Unhealthy', color: '#ff0000', ink: '#fff',
+        sub: 'Everyone should reduce long or hard outdoor activity. Sensitive groups should avoid it.',
+        recess: ['bad', 'Recess and PE: likely moved indoors'], sports: ['bad', 'Practices and games: often moved or cancelled'], sensitive: ['bad', 'Sensitive groups: avoid long or hard activity outside'],
+        school: 'Outdoor activities are often moved indoors or cancelled.' },
+      { max: 300, name: 'Very unhealthy', color: '#8f3f97', ink: '#fff',
+        sub: 'Everyone should avoid long or hard outdoor activity. Sensitive groups should stay indoors.',
+        recess: ['bad', 'All outdoor activity: move indoors'], sports: ['bad', 'Outdoor events: usually cancelled'], sensitive: ['bad', 'Sensitive groups: stay indoors'],
+        school: 'Outdoor events are usually cancelled, and some schools close.' },
+      { max: Infinity, name: 'Hazardous', color: '#7e0023', ink: '#fff',
+        sub: 'Health alert: everyone should avoid all outdoor activity.',
+        recess: ['bad', 'Stay indoors'], sports: ['bad', 'All outdoor events: cancelled'], sensitive: ['bad', 'Everyone: stay indoors, keep air clean'],
+        school: 'School closures and cancellations are common.' },
+    ];
+    const levelOf = v => LEVELS.find(l => v <= l.max);
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const store = (fn) => { try { return fn(localStorage); } catch { return null; } };
+    const fetchJson = (url, ms = 20000) => fetch(url, { signal: AbortSignal.timeout(ms) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+    // Open-Meteo returns local wall-clock times ("2026-12-08T14:00") for the place; keep them as-is.
+    const parts = t => { const [d, h] = t.split('T'); const [y, m, dd] = d.split('-').map(Number); return { y, m, d: dd, h: Number(h.slice(0, 2)), date: d }; };
+    const dowOf = p => new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+    const dayName = p => new Date(Date.UTC(p.y, p.m - 1, p.d)).toLocaleDateString([], { weekday: 'long', timeZone: 'UTC' });
+    const hourLabel = h => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+    const isSchoolHour = p => { const w = dowOf(p); return w >= 1 && w <= 5 && p.h >= 7 && p.h <= 15; };   // ~7:30 am–3:30 pm
+
+    let place = null, data = null, timer = 0;
+
+    // ---------- choosing a place ----------
+    function savedPlaces() { try { return JSON.parse(store(s => s.getItem(SAVED_KEY)) || '[]'); } catch { return []; } }
+    function renderSaved() {
+      const list = savedPlaces();
+      $('saved').innerHTML = list.map((p, i) => `<span class="chip ${place && p.name === place.name ? 'on' : ''}" data-i="${i}" role="button" tabindex="0">${esc(p.name)}<i data-del="${i}" title="Remove" aria-label="Remove ${esc(p.name)}">×</i></span>`).join('');
+    }
+    function setPlace(p, { save = true } = {}) {
+      place = { name: p.name, lat: +(+p.lat).toFixed(3), lon: +(+p.lon).toFixed(3) };
+      store(s => s.setItem(PLACE_KEY, JSON.stringify(place)));
+      if (save) {
+        const list = savedPlaces().filter(x => x.name !== place.name);
+        list.unshift(place);
+        store(s => s.setItem(SAVED_KEY, JSON.stringify(list.slice(0, 6))));
+      }
+      history.replaceState(null, '', `?lat=${place.lat}&lon=${place.lon}&name=${encodeURIComponent(place.name)}`);
+      $('results').innerHTML = '';
+      $('place-name').textContent = place.name;
+      renderSaved();
+      load();
+    }
+    $('saved').addEventListener('click', e => {
+      const del = e.target.closest('[data-del]');
+      if (del) { const list = savedPlaces(); list.splice(+del.dataset.del, 1); store(s => s.setItem(SAVED_KEY, JSON.stringify(list))); renderSaved(); return; }
+      const chip = e.target.closest('[data-i]'); if (chip) setPlace(savedPlaces()[+chip.dataset.i]);
+    });
+
+    async function search() {
+      const q = $('q').value.trim(); if (!q) return;
+      $('place-err').classList.add('hidden');
+      $('results').innerHTML = '<span class="note"><span class="spin"></span> Searching…</span>';
+      try {
+        const d = await fetchJson(`${GEO}?name=${encodeURIComponent(q)}&count=6&language=en`);
+        const rs = d.results || [];
+        if (!rs.length) { $('results').innerHTML = '<span class="note">No places found. Try a nearby city.</span>'; return; }
+        $('results').innerHTML = rs.map((r, i) => `<button data-r="${i}">${esc(r.name)} <small>${esc([r.admin1, r.country].filter(Boolean).join(', '))}</small></button>`).join('');
+        $('results').onclick = e => {
+          const b = e.target.closest('[data-r]'); if (!b) return;
+          const r = rs[+b.dataset.r];
+          setPlace({ name: [r.name, r.admin1 && r.country_code === 'US' ? r.admin1 : r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude });
+        };
+      } catch { $('results').innerHTML = '<span class="note err">Search is unavailable right now. Try again shortly.</span>'; }
+    }
+    $('go').addEventListener('click', search);
+    $('q').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+
+    $('locate').addEventListener('click', () => {
+      if (!navigator.geolocation) return showErr('This browser can’t share your location. Search for your city instead.');
+      $('locate').innerHTML = '<span class="spin"></span> Finding you…';
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        let name = 'My location';
+        try {
+          const r = await fetchJson(`${REVERSE}?lat=${lat}&lon=${lon}&limit=1`, 8000);
+          const p = r.features?.[0]?.properties;
+          if (p) name = [p.city || p.town || p.village || p.county || p.name, p.state].filter(Boolean).join(', ') || name;
+        } catch { /* keep "My location" */ }
+        $('locate').textContent = '📍 Use my location';
+        setPlace({ name, lat, lon });
+      }, () => { $('locate').textContent = '📍 Use my location'; showErr('Location was blocked or unavailable. Search for your city instead.'); },
+      { timeout: 12000, maximumAge: 600000 });
+    });
+    function showErr(m) { $('place-err').textContent = m; $('place-err').classList.remove('hidden'); }
+
+    // ---------- loading data ----------
+    async function load() {
+      if (!place) return;
+      $('content').classList.remove('hidden');
+      $('level').textContent = 'Loading…'; $('level-sub').textContent = ''; $('aqi').textContent = '…';
+      try {
+        data = await fetchJson(`${AQ}?latitude=${place.lat}&longitude=${place.lon}&timezone=auto&forecast_days=4`
+          + '&current=us_aqi,us_aqi_pm2_5,us_aqi_pm10,us_aqi_ozone,us_aqi_nitrogen_dioxide,pm2_5&hourly=us_aqi,pm2_5');
+        render();
+      } catch {
+        $('level').textContent = 'Air quality data is unavailable right now';
+        $('level-sub').textContent = 'Please try again in a few minutes, or check AirNow.gov.';
+        $('aqi').textContent = '–';
+      }
+      loadFires();
+    }
+
+    function render() {
+      const c = data.current || {};
+      const aqi = Math.round(c.us_aqi ?? NaN);
+      const L = levelOf(isNaN(aqi) ? 0 : aqi);
+      document.documentElement.style.setProperty('--aqi', isNaN(aqi) ? '#6f5c4f' : L.color);
+      $('aqi').textContent = isNaN(aqi) ? '–' : aqi;
+      $('level').textContent = isNaN(aqi) ? 'No reading' : L.name;
+      $('level-sub').textContent = isNaN(aqi) ? '' : L.sub;
+      const drivers = [['us_aqi_pm2_5', 'fine particles (PM2.5, e.g. smoke)'], ['us_aqi_pm10', 'dust and coarse particles (PM10)'], ['us_aqi_ozone', 'ozone (smog)'], ['us_aqi_nitrogen_dioxide', 'nitrogen dioxide (traffic)']]
+        .filter(([k]) => c[k] != null).sort((a, b) => c[b[0]] - c[a[0]]);
+      const updated = c.time ? `${hourLabel(parts(c.time).h)} local time` : '';
+      $('meta').innerHTML = `${drivers.length ? `Main driver: <b>${esc(drivers[0][1])}</b> · ` : ''}${c.pm2_5 != null ? `PM2.5 <b>${(+c.pm2_5).toFixed(1)} µg/m³</b> · ` : ''}Updated <b>${esc(updated)}</b> · ${esc(place.name)}`;
+      document.title = isNaN(aqi) ? 'fifi · Air Today' : `AQI ${aqi} · ${L.name} · ${place.name}`;
+
+      // Hourly forecast from "now" for 72 h
+      const h = data.hourly || { time: [], us_aqi: [] };
+      const nowIdx = Math.max(0, h.time.findIndex(t => t === c.time));
+      const hours = h.time.map((t, i) => ({ t, p: parts(t), v: h.us_aqi[i] })).slice(nowIdx, nowIdx + 72).filter(x => x.v != null);
+      renderForecast(hours);
+      renderToday(hours, aqi);
+      renderHeadsUp(hours);
+      renderScale(isNaN(aqi) ? null : L);
+      checkAlert(aqi, hours);
+    }
+
+    function renderForecast(hours) {
+      if (!hours.length) { $('fc').innerHTML = '<span class="note">No forecast available.</span>'; return; }
+      const top = Math.max(150, ...hours.map(x => x.v)) * 1.05;
+      let html = '', lastDate = hours[0].p.date;
+      hours.forEach((x, i) => {
+        const L = levelOf(x.v);
+        if (x.p.date !== lastDate || i === 0) {
+          html += `<span class="day" style="left:${(i / hours.length) * 100}%">${i === 0 ? 'Now' : dayName(x.p).slice(0, 3)}</span>`;
+          lastDate = x.p.date;
+        }
+        html += `<span class="bar ${isSchoolHour(x.p) ? 'school' : ''} ${i === 0 ? 'nowbar' : ''}" data-i="${i}" style="height:${Math.max(3, (x.v / top) * 100)}%;background:${L.color}" title="${esc(dayName(x.p))} ${hourLabel(x.p.h)}: AQI ${Math.round(x.v)} (${L.name})"></span>`;
+      });
+      $('fc').innerHTML = html;
+      const tip = e => {
+        const b = e.target.closest('.bar'); if (!b) return;
+        const x = hours[+b.dataset.i], L = levelOf(x.v);
+        $('fc-tip').innerHTML = `${esc(dayName(x.p))} ${hourLabel(x.p.h)} · AQI <b>${Math.round(x.v)}</b> · ${esc(L.name)}${isSchoolHour(x.p) ? ' · school hours' : ''}`;
+      };
+      $('fc').onmousemove = tip; $('fc').onclick = tip;
+      $('fc-range').textContent = `${dayName(hours[0].p)} → ${dayName(hours[hours.length - 1].p)}`;
+
+      // One card per day: worst AQI overall and during school hours
+      const byDay = {};
+      for (const x of hours) (byDay[x.p.date] ||= []).push(x);
+      $('days').innerHTML = Object.values(byDay).slice(0, 4).map((list, i) => {
+        const worst = list.reduce((a, b) => (b.v > a.v ? b : a));
+        const school = list.filter(x => isSchoolHour(x.p));
+        const sw = school.length ? school.reduce((a, b) => (b.v > a.v ? b : a)) : null;
+        const L = levelOf(worst.v);
+        return `<div class="daycard" style="--c:${L.color}"><div class="d">${i === 0 ? 'Today' : esc(dayName(list[0].p))}</div>
+          <div class="s">Worst: <b style="color:var(--text)">${Math.round(worst.v)}</b> ${esc(L.name)} at ${hourLabel(worst.p.h)}</div>
+          <div class="s">${sw ? `School hours: up to ${Math.round(sw.v)} (${esc(levelOf(sw.v).name)})` : 'No school hours'}</div></div>`;
+      }).join('');
+    }
+
+    function renderToday(hours, aqi) {
+      // Judge "today" by the worst forecast during today's school hours (or the rest of today if it's a weekend/after school).
+      const today = hours.filter(x => x.p.date === hours[0]?.p.date);
+      const school = today.filter(x => isSchoolHour(x.p));
+      const basis = school.length ? school : today;
+      const worst = basis.length ? Math.max(...basis.map(x => x.v)) : aqi;
+      const L = levelOf(isNaN(worst) ? 0 : worst);
+      const v = ([cls, txt], k) => `<div class="verdict"><div class="k">${k}</div><div class="v ${cls}">${esc(txt)}</div></div>`;
+      $('verdicts').innerHTML =
+        v(L.recess, 'Recess &amp; PE') + v(L.sports, 'Sports &amp; practice') + v(L.sensitive, 'Asthma, kids, older adults') +
+        `<div class="verdict"><div class="k">What schools often do</div><div class="v" style="color:${L.color === '#ffff00' ? '#fde047' : L.color}">${esc(L.name)}</div><div class="s">${esc(L.school)} ${school.length ? `Worst during school hours today: AQI ${Math.round(worst)}.` : 'Based on the rest of today.'}</div></div>`;
+    }
+
+    function renderHeadsUp(hours) {
+      const el = $('heads-up');
+      const first = t => hours.find(x => x.v >= t);
+      const bad = first(151) || first(101);
+      if (!bad) { el.classList.add('hidden'); return; }
+      const peak = hours.reduce((a, b) => (b.v > a.v ? b : a));
+      const L = levelOf(peak.v);
+      const when = x => `${x.p.date === hours[0].p.date ? 'today' : dayName(x.p)} at ${hourLabel(x.p.h)}`;
+      el.style.borderColor = L.color; el.style.background = `color-mix(in srgb, ${L.color} 14%, transparent)`;
+      const nowBad = hours[0].v >= (bad.v >= 151 ? 151 : 101);
+      const start = bad.v >= 151 ? 'Unhealthy for everyone (over 150)' : 'Unhealthy for sensitive groups (over 100)';
+      el.innerHTML = `<b>Heads up:</b> AQI may reach <b>${Math.round(peak.v)} (${esc(L.name)})</b> ${esc(when(peak))}. ${esc(L.school)}`
+        + ` ${esc(start)} ${nowBad ? 'right now' : 'from ' + esc(when(bad))}.`;
+      el.classList.remove('hidden');
+    }
+
+    function renderScale(cur) {
+      const ranges = ['0–50', '51–100', '101–150', '151–200', '201–300', '301+'];
+      $('scale').innerHTML = LEVELS.map((L, i) => `<div class="scale-row ${cur === L ? 'cur' : ''}">
+        <span class="r" style="background:${L.color};color:${L.ink}">${ranges[i]}</span>
+        <span class="t"><b>${esc(L.name)}${cur === L ? ' · now' : ''}</b><span>${esc(L.sub)}</span></span></div>`).join('');
+    }
+
+    // ---------- nearby wildfires ----------
+    const toRad = d => d * Math.PI / 180;
+    function distBearing(lat1, lon1, lat2, lon2) {
+      const R = 3958.8, dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      const miles = 2 * R * Math.asin(Math.sqrt(a));
+      const y = Math.sin(dLon) * Math.cos(toRad(lat2)), x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+      const brg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      return { miles, dir: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(brg / 45) % 8] };
+    }
+    async function loadFires() {
+      const box = $('fires');
+      box.innerHTML = '<li><span class="s"><span class="spin"></span> Checking nearby wildfires…</span></li>';
+      try {
+        const q = new URLSearchParams({ where: "IncidentTypeCategory='WF'", geometry: `${place.lon},${place.lat}`, geometryType: 'esriGeometryPoint', inSR: '4326',
+          spatialRel: 'esriSpatialRelIntersects', distance: '300', units: 'esriSRUnit_StatuteMile',
+          outFields: 'IncidentName,IncidentSize,PercentContained,UniqueFireIdentifier', returnGeometry: 'true', outSR: '4326', f: 'json' });
+        const d = await fetchJson(`${WFIGS}?${q}`);
+        const fires = (d.features || []).filter(f => !(f.attributes.PercentContained >= 100) && f.geometry)
+          .map(f => ({ ...f.attributes, ...distBearing(place.lat, place.lon, f.geometry.y, f.geometry.x) }))
+          .sort((a, b) => (b.IncidentSize || 0) - (a.IncidentSize || 0)).slice(0, 6)
+          .sort((a, b) => a.miles - b.miles);
+        if (!fires.length) { box.innerHTML = '<li><span class="s">No open US wildfires reported within 300 miles. (Fire data covers the US only.)</span></li>'; return; }
+        box.innerHTML = fires.map(f => `<li>
+          <a class="n" href="/ops#fire=${encodeURIComponent(f.UniqueFireIdentifier)}">${esc(f.IncidentName)}</a>
+          <span class="d">${Math.round(f.miles)} mi ${f.dir}</span>
+          <span class="s">${f.IncidentSize == null ? 'size not reported' : f.IncidentSize < 1 ? 'under 1 acre' : Math.round(f.IncidentSize).toLocaleString() + (Math.round(f.IncidentSize) === 1 ? ' acre' : ' acres')} · ${f.PercentContained == null ? 'containment not reported' : f.PercentContained + '% contained'}</span></li>`).join('');
+      } catch { box.innerHTML = '<li><span class="s">Wildfire data is unavailable right now.</span></li>'; }
+    }
+
+    // ---------- alert while the page is open ----------
+    let alerted = 0;
+    function checkAlert(aqi, hours) {
+      const lvl = +($('alert-level').value || 0);
+      clearInterval(timer);
+      if (!lvl) { $('alert-note').textContent = ''; return; }
+      $('alert-note').textContent = `Checking every 30 minutes. Now: AQI ${isNaN(aqi) ? '–' : aqi}.`;
+      timer = setInterval(load, 30 * 60 * 1000);
+      if (!isNaN(aqi) && aqi >= lvl && alerted !== lvl) {
+        alerted = lvl;
+        const L = levelOf(aqi), msg = `AQI ${aqi} (${L.name}) in ${place.name}. ${L.school}`;
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('fifi · Air quality alert', { body: msg });
+        $('alert-note').textContent = `⚠ ${msg}`;
+      } else if (!isNaN(aqi) && aqi < lvl) alerted = 0;
+    }
+    $('alert-level').addEventListener('change', async e => {
+      store(s => s.setItem(ALERT_KEY, e.target.value));
+      if (+e.target.value && 'Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+      if (data) render();
+    });
+
+    // ---------- start ----------
+    $('alert-level').value = store(s => s.getItem(ALERT_KEY)) || '0';
+    renderSaved();
+    const u = new URLSearchParams(location.search);
+    if (u.has('lat') && u.has('lon')) setPlace({ name: u.get('name') || 'Shared place', lat: u.get('lat'), lon: u.get('lon') });
+    else {
+      let last = null;
+      try { last = JSON.parse(store(s => s.getItem(PLACE_KEY)) || 'null'); } catch {}
+      if (last) setPlace(last, { save: false });
+    }
+  })();
+  </script>
+</body>
+</html>

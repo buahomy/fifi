@@ -55,6 +55,27 @@ Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fir
 
 The fire-power color ramp, the intensity and confidence filters, and the heatmap-to-points crossfade are adapted from the MIT-licensed [God's Eye View](https://github.com/bilawalsidhu/gods-eye-view), which also inspired the wind, tracking and replay views.
 
+## Air Today (`/air`)
+
+An everyday air-quality page for anyone, built for wildfire-smoke season: *is the air OK to be outside today?*
+
+- **Your place:** use your location, search any city, keep up to 6 saved places, share a link (`/air?lat=…&lon=…&name=…`).
+- **Right now:** the US AQI with EPA's official color, what it means in plain words, and what's driving it (smoke particles, dust, ozone or traffic).
+- **School and outdoor activities today**, from EPA AirNow guidance at today's worst forecast level during school hours: recess and PE, sports, people at higher risk, and what schools often do (move recess indoors, cancel practices, close). Schools make their own calls; the page says so.
+- **Next 3 days, hour by hour**, with school hours (Mon–Fri, 7:30 am–3:30 pm) marked, a card per day, and a **heads-up banner** when the forecast goes over 100 or 150.
+- **Wildfires nearby:** open US incidents within 300 miles, with distance and direction, linked to the fire map.
+- **Alert me:** an optional browser notification when AQI crosses 100, 150 or 200 (works while the page is open).
+- **What to do when it's bad:** short EPA-based tips (indoor air, N95s, people at risk).
+
+| Data | Source | Key? |
+|---|---|---|
+| US AQI now + 4-day hourly forecast | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) (Copernicus CAMS model) | No |
+| City search | Open-Meteo geocoding | No |
+| Place name for "use my location" | Photon (OpenStreetMap) reverse geocoding | No |
+| Nearby wildfires | NIFC WFIGS (distance query) | No |
+
+Readings are **modeled** for an area a few miles across and can differ from the nearest monitor. The page links to [AirNow.gov](https://www.airnow.gov/), the [Fire & Smoke Map](https://fire.airnow.gov/) and EPA's [school flag program](https://www.airnow.gov/air-quality-flag-program/schools) for official readings.
+
 ## Behind the scenes: APIs and data sources
 
 | Source | What it is, simply | What fifi uses it for | Key? |

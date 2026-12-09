@@ -1,6 +1,16 @@
 {
   "rewrites": [
-    { "source": "/extract", "destination": "/extract.html" },
-    { "source": "/ops", "destination": "/ops.html" }
+    {
+      "source": "/extract",
+      "destination": "/extract.html"
+    },
+    {
+      "source": "/ops",
+      "destination": "/ops.html"
+    },
+    {
+      "source": "/air",
+      "destination": "/air.html"
+    }
   ]
 }

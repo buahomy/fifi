@@ -107,6 +107,11 @@ def extract_page():
     return send_from_directory(PUBLIC, "extract.html")
 
 
+@app.get("/air")
+def air_page():
+    return send_from_directory(PUBLIC, "air.html")
+
+
 @app.get("/ops")
 def ops_page():
     return send_from_directory(PUBLIC, "ops.html")
