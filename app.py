@@ -262,10 +262,10 @@ def flights():
             elif e.code == 429:
                 return jsonify({"error": "OpenSky's free daily limit is used up. Aircraft will return later."}), 429
             else:
-                return jsonify({"error": "OpenSky is unavailable right now."}), 502
-        except Exception:
+                return jsonify({"error": "OpenSky is unavailable right now.", "upstream": e.code}), 502
+        except Exception as e:
             if not hit:
-                return jsonify({"error": "OpenSky is unavailable right now."}), 502
+                return jsonify({"error": "OpenSky is unavailable right now.", "upstream": type(e).__name__}), 502
             raw = None
         if raw is not None:
             planes = []
