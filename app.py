@@ -217,8 +217,10 @@ def hotspots():
 OPENSKY_STATES = "https://opensky-network.org/api/states/all"
 OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
 FLIGHT_TTL_S = 20
+FLIGHT_FIELDS = ["lon", "lat", "track_deg", "alt_m", "speed_ms", "callsign", "icao24", "country_or_reg", "on_ground", "vrate_ms", "type"]
 _flight_cache = {}
 _opensky_token = {"value": None, "expires": 0.0}
+_opensky_down_until = [0.0]   # after a failure, skip OpenSky for a while instead of waiting on it every time
 
 
 def _opensky_headers():
@@ -239,6 +241,31 @@ def _opensky_headers():
     return headers
 
 
+ADSB_LOL = "https://api.adsb.lol/v2/point/{lat:.3f}/{lon:.3f}/{nm}"
+
+
+def _adsb_lol(lamin, lomin, lamax, lomax):
+    """Fallback when OpenSky is unreachable (it blocks many cloud servers): adsb.lol, a free, keyless,
+    open-data ADS-B network (ODbL). Point+radius query, then trimmed to the box."""
+    lat, lon = (lamin + lamax) / 2, (lomin + lomax) / 2
+    half_diag_km = math.hypot((lamax - lamin) * 111, (lomax - lomin) * 111 * math.cos(math.radians(lat))) / 2
+    nm = max(10, min(250, int(half_diag_km / 1.852) + 1))
+    text = _download(ADSB_LOL.format(lat=lat, lon=lon, nm=nm), timeout=15)
+    if not text:
+        return None
+    planes = []
+    for a in json.loads(text).get("ac") or []:
+        if a.get("lat") is None or a.get("lon") is None or not (lamin <= a["lat"] <= lamax and lomin <= a["lon"] <= lomax):
+            continue
+        ground = a.get("alt_baro") == "ground"
+        alt_ft = a.get("alt_geom") if isinstance(a.get("alt_geom"), (int, float)) else a.get("alt_baro")
+        alt_m = None if ground or not isinstance(alt_ft, (int, float)) else round(alt_ft * 0.3048)
+        planes.append([round(a["lon"], 4), round(a["lat"], 4), round(a.get("track") or 0), alt_m,
+                       round((a.get("gs") or 0) * 0.5144, 1), (a.get("flight") or "").strip(), a.get("hex", ""),
+                       a.get("r") or "", ground, None, a.get("t") or ""])
+    return planes
+
+
 @app.get("/api/flights")
 def flights():
     try:
@@ -253,20 +280,23 @@ def flights():
     hit = _flight_cache.get(key)
     if not hit or time.time() - hit[0] > FLIGHT_TTL_S:
         url = f"{OPENSKY_STATES}?lamin={lamin}&lomin={lomin}&lamax={lamax}&lomax={lomax}"
+        raw, source, planes = None, "OpenSky Network", None
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=_opensky_headers()), timeout=15, context=_SSL) as r:
+            if time.time() < _opensky_down_until[0]:
+                raise ConnectionError("OpenSky recently unreachable")
+            with urllib.request.urlopen(urllib.request.Request(url, headers=_opensky_headers()), timeout=8, context=_SSL) as r:
                 raw = json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            if hit:
-                raw = None
-            elif e.code == 429:
-                return jsonify({"error": "OpenSky's free daily limit is used up. Aircraft will return later."}), 429
-            else:
-                return jsonify({"error": "OpenSky is unavailable right now.", "upstream": e.code}), 502
         except Exception as e:
-            if not hit:
-                return jsonify({"error": "OpenSky is unavailable right now.", "upstream": type(e).__name__}), 502
-            raw = None
+            if not isinstance(e, ConnectionError) or "recently" not in str(e):
+                _opensky_down_until[0] = time.time() + 600
+            planes = _adsb_lol(lamin, lomin, lamax, lomax)   # OpenSky unreachable or over its limit
+            source = "adsb.lol (OpenSky unreachable)"
+            if planes is None and not hit:
+                return jsonify({"error": "Live aircraft are unavailable right now."}), 502
+        if planes is not None:
+            hit = (time.time(), {"time": int(time.time()), "box": key, "count": len(planes), "fields": FLIGHT_FIELDS,
+                                 "planes": planes, "source": source})
+            _flight_cache[key] = hit
         if raw is not None:
             planes = []
             for s in raw.get("states") or []:
@@ -274,10 +304,9 @@ def flights():
                 if s[5] is None or s[6] is None:
                     continue
                 planes.append([round(s[5], 4), round(s[6], 4), round(s[10] or 0), s[13] if s[13] is not None else s[7],
-                               s[9], (s[1] or "").strip(), s[0], s[2], bool(s[8]), s[11]])
+                               s[9], (s[1] or "").strip(), s[0], s[2], bool(s[8]), s[11], ""])
             hit = (time.time(), {"time": raw.get("time"), "box": key, "count": len(planes),
-                                 "fields": ["lon", "lat", "track_deg", "alt_m", "speed_ms", "callsign", "icao24", "country", "on_ground", "vrate_ms"],
-                                 "planes": planes, "source": "OpenSky Network"})
+                                 "fields": FLIGHT_FIELDS, "planes": planes, "source": source})
             _flight_cache[key] = hit
             if len(_flight_cache) > 200:
                 for k in sorted(_flight_cache, key=lambda k: _flight_cache[k][0])[:100]:

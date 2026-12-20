@@ -288,7 +288,7 @@
 
   // ================================================================ aircraft (OpenSky)
   const aircraft = (() => {
-    let on = false, timer = 0, planes = [], last = '', popup = null, busy = false;
+    let on = false, timer = 0, planes = [], popup = null, busy = false, source = 'OpenSky Network';
     function icon() {
       const s = 48, c = document.createElement('canvas'); c.width = c.height = s;
       const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath();
@@ -310,9 +310,9 @@
       popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '240px', className: 'hover-pop' });
       map.on('mousemove', 'x-aircraft', e => {
         const p = e.features[0].properties;
-        popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pk">Aircraft · OpenSky</div><div class="pt">${esc(p.callsign || p.icao24)}</div>
+        popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pk">Aircraft</div><div class="pt">${esc(p.callsign || p.icao24)}</div>
           <div class="muted">${p.ground === 'true' || p.ground === true ? 'On the ground' : `${Math.round(p.alt_ft).toLocaleString()} ft · ${Math.round(p.kt)} kt · heading ${Math.round(p.track)}°`}</div>
-          <div class="muted">${esc(p.country)} · ICAO ${esc(p.icao24)}</div>`).addTo(map);
+          <div class="muted">${p.type ? `${esc(p.type)} · ` : ''}${esc(p.country)} · ICAO ${esc(p.icao24)}</div><div class="muted">${esc(source)}</div>`).addTo(map);
       });
       map.on('mouseleave', 'x-aircraft', () => popup.remove());
       map.on('moveend', () => { if (on) { clearTimeout(timer); timer = setTimeout(load, 600); } });
@@ -331,7 +331,9 @@
         if (!r.ok) { meta(d.zoom_in ? 'zoom in' : 'unavailable'); if (r.status === 429) $('x-sky-note').textContent = d.error; return; }
         planes = d.planes || [];
         const feats = planes.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] },
-          properties: { track: p[2], alt_ft: (p[3] || 0) * 3.281, kt: (p[4] || 0) * 1.944, callsign: p[5], icao24: p[6], country: p[7], ground: p[8], low: !p[8] && (p[3] ?? 99999) < 2500 } }));
+          properties: { track: p[2], alt_ft: (p[3] || 0) * 3.281, kt: (p[4] || 0) * 1.944, callsign: p[5], icao24: p[6], country: p[7], ground: p[8], type: p[10] || '', low: !p[8] && (p[3] ?? 99999) < 2500 } }));
+        source = d.source || 'OpenSky Network';
+        $('x-sky-note').textContent = `Aircraft: ${source}, live positions ~10 s old. Satellites are computed from orbits every second.`;
         map.getSource('x-aircraft').setData(fc(feats));
         meta(`${planes.length}`);
         // In photoreal 3D, also draw them at their real altitude.
