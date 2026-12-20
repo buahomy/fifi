@@ -44,7 +44,19 @@ One map, built entirely from public, keyless feeds. It runs full-screen at `/ops
 
 **Fixed view:** the map doesn't drag, scroll-zoom or pinch. Hovering over a fire, hotspot or warning shows its details instantly (tap on phones); clicking a fire opens its briefing; the **+/−** buttons zoom.
 
-Keys: **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fire · **/** search · **Esc** stop tracking (or the **← All fires** button).
+Keys: **V** vision · **A** aircraft · **S** satellites · **G** photoreal 3D · **W** wind · **T** terrain · **R** replay · **O** orbit the tracked fire · **/** search · **Esc** stop tracking (or the **← All fires** button).
+
+### Fire Ops extras (`public/ops-extras.js`)
+
+| Feature | What it does | Source / notes |
+|---|---|---|
+| **Vision modes** (key **V**) | **CRT** (curved glass, scanlines, RGB mask), **Night vision** (green phosphor, grain, tube vignette) and **FLIR** (simulated thermal, with a reticle). Controls: **sensitivity** (gain), **bloom**, **pixelation**, **WHOT/BHOT** (white-hot or black-hot). | A WebGL 2 post-process over the map (and the wind particles). FLIR is a *look*: brightness and fire colors stand in for heat; it is not real thermal imagery. |
+| **Google Photorealistic 3D** (key **G**) | When you track a fire, the camera flies into Google's photoreal 3D city and terrain mesh, with the fire, its perimeter, nearby hotspots and aircraft (at their real altitude) drawn on top. | deck.gl `Tile3DLayer` inside MapLibre. Needs `GOOGLE_MAPS_3D_KEY`: a Google Maps Platform browser key with the **Map Tiles API** enabled and billing on (1,000 free uses a month, then about $6 per 1,000). Restrict the key to your site and that API. Google's credits are shown on screen as required. |
+| **Aircraft** (key **A**) | Live aircraft from the **OpenSky Network** when zoomed in (zoom 5+), pointing the way they fly; amber = below ~8,000 ft. Hover for callsign, altitude, speed. | Relayed by `/api/flights` (OpenSky only allows its own site in browsers). Boxes snap to 0.5° and are cached 20 s, here and on the CDN. Anonymous OpenSky allows ~400 requests a day; optional `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` (a free OpenSky API client) raise that. |
+| **Satellites** (key **S**) | Real-time positions, recomputed every second from orbits (SGP4, satellite.js). **Fire-detection** set (12: NOAA-20/21 VIIRS, Aqua MODIS, Landsat 8/9, Sentinel-2A/B/C, Sentinel-3A/B, GOES-18/19) with sensor swaths and the next 100 min of ground track; or **All active** (~15,700). | `/api/satellites?set=sparse|full` from CelesTrak, cached 2 h (CelesTrak refuses repeat downloads of unchanged data). If the server is refused, the browser fetches CelesTrak directly and keeps a 2-hour copy. |
+| **Next satellite passes** | In a tracked fire's briefing: the next fire-detection satellite passes over it in the next 24 h, how far the fire is from the ground track, and that VIIRS detections reach the map ~3 h after a pass. | Computed in the browser from the same orbits. |
+| **Jost** | One typeface (Jost by Owen Earl, indestructibletype.com, via Google Fonts) for all page text on the map. | Basemap place labels still come from CARTO's font server (Montserrat/Open Sans), which can't serve Jost. |
+
 
 **Making the data easy to trust** (from user feedback, Dec 2026):
 - **"Data as of" bar:** each feed chip shows when its data was last updated, in your local time: newest NIFC incident and perimeter update, the newest satellite detection, the wind model time, and when NWS alerts were checked.

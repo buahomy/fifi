@@ -13,9 +13,13 @@ open fallback, which is handy locally but must not be used on a public site.
 import csv
 import hmac
 import io
+import json
+import math
 import os
 import ssl
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -114,7 +118,7 @@ def air_page():
 
 
 # Home-screen install files (Vercel serves public/ directly; this covers local runs).
-@app.get("/<any('manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'):name>")
+@app.get("/<any('manifest.webmanifest', 'sw.js', 'ops-extras.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'):name>")
 def app_files(name):
     mime = {"webmanifest": "application/manifest+json", "js": "text/javascript"}.get(name.rsplit(".", 1)[-1])
     return send_from_directory(PUBLIC, name, mimetype=mime)
@@ -146,10 +150,10 @@ except ImportError:
     _SSL = ssl.create_default_context()
 
 
-def _download(url):
+def _download(url, timeout=20):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "fifi-ics204"})
-        with urllib.request.urlopen(req, timeout=20, context=_SSL) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as resp:
             return resp.read(32 * 1024 * 1024).decode("utf-8", "replace")
     except Exception:
         return None
@@ -204,6 +208,157 @@ def hotspots():
     return response
 
 
+# ---------------------------------------------------------------------------------------------
+# Live aircraft from the OpenSky Network. OpenSky only allows its own site to call it from a
+# browser, and anonymous use is limited (about 400 credits a day per server IP), so the server
+# relays it: boxes snap to a 0.5° grid and are cached for 20 s, here and on the CDN, so viewers of
+# the same area share one upstream call. Optional OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET (a free
+# OpenSky account's API client) raise the limit.
+OPENSKY_STATES = "https://opensky-network.org/api/states/all"
+OPENSKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token"
+FLIGHT_TTL_S = 20
+_flight_cache = {}
+_opensky_token = {"value": None, "expires": 0.0}
+
+
+def _opensky_headers():
+    headers = {"User-Agent": "fifi-wildfire-map"}
+    cid, secret = os.environ.get("OPENSKY_CLIENT_ID"), os.environ.get("OPENSKY_CLIENT_SECRET")
+    if not (cid and secret):
+        return headers
+    if time.time() > _opensky_token["expires"] - 60:
+        try:
+            data = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": cid, "client_secret": secret}).encode()
+            with urllib.request.urlopen(urllib.request.Request(OPENSKY_TOKEN, data=data), timeout=15, context=_SSL) as r:
+                tok = json.loads(r.read())
+            _opensky_token.update(value=tok["access_token"], expires=time.time() + int(tok.get("expires_in", 1800)))
+        except Exception:
+            _opensky_token.update(value=None, expires=time.time() + 300)   # fall back to anonymous for a bit
+    if _opensky_token["value"]:
+        headers["Authorization"] = f"Bearer {_opensky_token['value']}"
+    return headers
+
+
+@app.get("/api/flights")
+def flights():
+    try:
+        lamin, lomin, lamax, lomax = (float(request.args[k]) for k in ("lamin", "lomin", "lamax", "lomax"))
+    except (KeyError, ValueError):
+        return jsonify({"error": "Pass lamin, lomin, lamax and lomax."}), 400
+    snap_lo, snap_hi = (lambda v: math.floor(v * 2) / 2), (lambda v: math.ceil(v * 2) / 2)
+    lamin, lomin, lamax, lomax = max(-90, snap_lo(lamin)), max(-180, snap_lo(lomin)), min(90, snap_hi(lamax)), min(180, snap_hi(lomax))
+    if (lamax - lamin) * (lomax - lomin) > 400:
+        return jsonify({"error": "Zoom in to load aircraft.", "zoom_in": True}), 400
+    key = (lamin, lomin, lamax, lomax)
+    hit = _flight_cache.get(key)
+    if not hit or time.time() - hit[0] > FLIGHT_TTL_S:
+        url = f"{OPENSKY_STATES}?lamin={lamin}&lomin={lomin}&lamax={lamax}&lomax={lomax}"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=_opensky_headers()), timeout=15, context=_SSL) as r:
+                raw = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if hit:
+                raw = None
+            elif e.code == 429:
+                return jsonify({"error": "OpenSky's free daily limit is used up. Aircraft will return later."}), 429
+            else:
+                return jsonify({"error": "OpenSky is unavailable right now."}), 502
+        except Exception:
+            if not hit:
+                return jsonify({"error": "OpenSky is unavailable right now."}), 502
+            raw = None
+        if raw is not None:
+            planes = []
+            for s in raw.get("states") or []:
+                # [icao24, callsign, country, t_pos, t_last, lon, lat, baro_alt, on_ground, velocity, track, v_rate, sensors, geo_alt, squawk, spi, src]
+                if s[5] is None or s[6] is None:
+                    continue
+                planes.append([round(s[5], 4), round(s[6], 4), round(s[10] or 0), s[13] if s[13] is not None else s[7],
+                               s[9], (s[1] or "").strip(), s[0], s[2], bool(s[8]), s[11]])
+            hit = (time.time(), {"time": raw.get("time"), "box": key, "count": len(planes),
+                                 "fields": ["lon", "lat", "track_deg", "alt_m", "speed_ms", "callsign", "icao24", "country", "on_ground", "vrate_ms"],
+                                 "planes": planes, "source": "OpenSky Network"})
+            _flight_cache[key] = hit
+            if len(_flight_cache) > 200:
+                for k in sorted(_flight_cache, key=lambda k: _flight_cache[k][0])[:100]:
+                    _flight_cache.pop(k, None)
+    response = jsonify(dict(hit[1], age_s=round(time.time() - hit[0])))
+    response.headers["Cache-Control"] = f"public, max-age={FLIGHT_TTL_S}, s-maxage={FLIGHT_TTL_S}"
+    return response
+
+
+# ---------------------------------------------------------------------------------------------
+# Satellite orbits (TLEs) from CelesTrak. CelesTrak updates every 2 hours and refuses (403) a repeat
+# download of unchanged data from the same IP, so each set is cached for 2 hours here and on the CDN.
+# "sparse" = satellites whose sensors detect fires or burn scars (from the small weather + resource
+# groups); "full" = every active satellite (~15,000). If the server is refused, the page falls back to
+# fetching CelesTrak from the visitor's browser. FIFI_TLE_DIR (local .txt files) is for offline testing.
+CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php?GROUP={}&FORMAT=tle"
+TLE_GROUPS = {"sparse": ["weather", "resource"], "full": ["active"]}
+TLE_TTL_S = 2 * 3600
+FIRE_SATELLITES = {   # NORAD id: (short name, sensor, swath km; 0 = geostationary full disk)
+    43013: ("NOAA-20", "VIIRS", 3060), 54234: ("NOAA-21", "VIIRS", 3060), 27424: ("Aqua", "MODIS", 2330),
+    39084: ("Landsat 8", "OLI/TIRS", 185), 49260: ("Landsat 9", "OLI-2/TIRS-2", 185),
+    40697: ("Sentinel-2A", "MSI", 290), 42063: ("Sentinel-2B", "MSI", 290), 60989: ("Sentinel-2C", "MSI", 290),
+    41335: ("Sentinel-3A", "SLSTR", 1400), 43437: ("Sentinel-3B", "SLSTR", 1400),
+    51850: ("GOES-18", "ABI", 0), 60133: ("GOES-19", "ABI", 0),
+}
+_tle_cache = {}   # set -> {"at": t, "sats": [(name, l1, l2)]}
+
+
+def _parse_tles(text):
+    lines = [l.rstrip() for l in text.splitlines() if l.strip()]
+    return [(lines[i].strip(), lines[i + 1], lines[i + 2]) for i in range(0, len(lines) - 2)
+            if lines[i + 1].startswith("1 ") and lines[i + 2].startswith("2 ") and not lines[i].startswith(("1 ", "2 "))]
+
+
+def _tles(which):
+    hit = _tle_cache.get(which)
+    if hit and time.time() - hit["at"] < TLE_TTL_S:
+        return hit["sats"]
+    sats, local = [], os.environ.get("FIFI_TLE_DIR")
+    for group in TLE_GROUPS[which]:
+        if local:
+            path = Path(local) / f"ct_{group}.txt"
+            text = path.read_text() if path.exists() else None
+        else:
+            text = _download(CELESTRAK.format(group), timeout=90)   # "active" is ~2.6 MB
+        if text and not text.startswith("GP data has not updated"):
+            sats += _parse_tles(text)
+    if sats:
+        _tle_cache[which] = {"at": time.time(), "sats": sats}
+        return sats
+    return hit["sats"] if hit else None   # keep serving the last good copy
+
+
+def _describe(name, l1, l2):
+    info = FIRE_SATELLITES.get(int(l1[2:7]))
+    if info:
+        return {"name": info[0], "l1": l1, "l2": l2, "sensor": info[1], "swath_km": info[2], "fire": True}
+    return {"name": name, "l1": l1, "l2": l2}
+
+
+@app.get("/api/satellites")
+def satellites():
+    which = "full" if request.args.get("set") == "full" else "sparse"
+    sats = _tles(which)
+    if not sats:
+        return jsonify({"error": "Satellite orbits are unavailable from the server right now.", "fallback": True,
+                        "groups": TLE_GROUPS[which]}), 502
+    seen, out = set(), []
+    for name, l1, l2 in sats:
+        sat_id = int(l1[2:7])
+        if sat_id in seen or (which == "sparse" and sat_id not in FIRE_SATELLITES):
+            continue
+        seen.add(sat_id)
+        out.append(_describe(name, l1, l2))
+    out.sort(key=lambda s: not s.get("fire"))   # fire-detection satellites first
+    response = jsonify({"set": which, "count": len(out), "fetched": int(_tle_cache[which]["at"]), "source": "CelesTrak",
+                        "fire_ids": {str(k): v for k, v in FIRE_SATELLITES.items()}, "sats": out})
+    response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=7200"
+    return response
+
+
 @app.get("/api/config")
 def config():
     return jsonify({
@@ -221,6 +376,8 @@ def config():
         },
         "pricing_source": PRICING_SOURCE,
         "calls_per_form": 1,
+        # Browser key for Google Photorealistic 3D Tiles (restrict it to this site and the Map Tiles API).
+        "maps3d_key": os.environ.get("GOOGLE_MAPS_3D_KEY") or None,
     })
 
 

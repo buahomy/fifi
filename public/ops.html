@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
   <style>
     :root {
@@ -16,12 +16,14 @@
       --border: #3a271b; --border-soft: #2a1c13;
       --text: #f4ebe3; --muted: #a8907f; --dim: #6f5c4f;
       --ember: #ff5a1f; --flame: #ff8a3d; --gold: #ffc93c; --red: #ff3b30; --ok: #34d07a; --cyan: #5fd3ff;
-      --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-      --sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      /* One typeface for the whole page: Jost (Owen Earl, indestructibletype.com). Numbers use its tabular figures. */
+      --mono: "Jost", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --sans: "Jost", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
-    body { font-family: var(--sans); background: var(--bg); color: var(--text); overflow: hidden; font-size: 14px; }
+    body { font-family: var(--sans); background: var(--bg); color: var(--text); overflow: hidden; font-size: 14px; font-variant-numeric: tabular-nums; }
+    input, select, textarea, button, .maplibregl-popup-content, .maplibregl-ctrl-attrib { font-family: var(--sans) !important; }
     a { color: var(--flame); }
     button { font: inherit; color: inherit; }
 
@@ -359,6 +361,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="/ops-extras.js" defer></script>
   <script>
   (() => {
     // ================= constants & helpers =================
@@ -612,6 +615,8 @@
       }
 
       mapReady = true;
+      window.fifiOps = { map, EMBED, toast, state, setLayer, get tracked() { return tracked; }, get hotspots() { return hotspots; }, get perimeters() { return perimeters; }, get incidents() { return incidents; } };
+      dispatchEvent(new CustomEvent('fifi:map-ready'));
       applyLayers();
       if (perimeters) map.getSource('perimeters').setData(perimeters);
       renderData();
@@ -1062,7 +1067,9 @@
       const towardDir = ((cur.wind_direction_10m ?? 0) + 180) % 360;
       const size = p.IncidentSize || 10;
       const zoom = clamp(11.6 - Math.log10(size) * 0.85, 7.5, 12.5);
-      if (!state.layers.terrain) setLayer('terrain', true);
+      // Photoreal 3D tiles (ops-extras.js) bring their own terrain; otherwise use the DEM.
+      if (!window.fifiOps?.photoreal && !state.layers.terrain) setLayer('terrain', true);
+      dispatchEvent(new CustomEvent('fifi:track', { detail: f }));
       map.flyTo({ center: c, zoom, pitch: 62, bearing: towardDir, speed: 0.9, curve: 1.6, essential: true,
         padding: innerWidth > 860 ? { right: 360, left: 280 } : { bottom: innerHeight * 0.35 } });
 
@@ -1206,6 +1213,10 @@
           <p class="muted">${hs.length ? `Last detection ${lastAgo != null ? lastAgo + ' h ago' : '—'} · ${night} at night${night ? ' (still burning after dark)' : ''}.` : 'No VIIRS detections near this fire in the last 24 h: it may be smoldering, under cloud, or small.'}</p>
         </div>
         <div class="tk-sec">
+          <div class="h">Next satellite passes <span>orbit prediction</span></div>
+          <div id="tk-passes"><p class="muted">Calculating from live orbits…</p></div>
+        </div>
+        <div class="tk-sec">
           <div class="h">Fire weather · next 24 h <span>Open-Meteo</span></div>
           ${wx ? `<div class="tiles">
             <div class="tile"><div class="v">${Math.round(cur.temperature_2m)}°F</div><div class="l">temp</div></div>
@@ -1238,6 +1249,7 @@
       $('tk-orbit').onclick = toggleOrbit;
       $('tk-link').onclick = () => { navigator.clipboard?.writeText(location.href).then(() => toast('Link to this fire copied')); };
       $('tk-sitrep').onclick = () => navigator.clipboard?.writeText(sitrep(f, extra, hs, frpMax)).then(() => toast('SITREP copied to clipboard'));
+      dispatchEvent(new CustomEvent('fifi:track-rendered', { detail: f }));
       drawHeatChart(hs);
       if (wx?.hourly) drawWxChart(wx.hourly);
       if (tracked?._towns && f === tracked) findTownsRender(tracked._towns);
@@ -1283,7 +1295,7 @@
         ctx.fillStyle = v ? g : '#2a1c13';
         ctx.fillRect(i * bw + 1, h - 12 - Math.max(1, bh), bw - 2, Math.max(1, bh));
       });
-      ctx.fillStyle = '#6f5c4f'; ctx.font = '9px JetBrains Mono, monospace';
+      ctx.fillStyle = '#6f5c4f'; ctx.font = '10px Jost, sans-serif';
       ctx.fillText('−24 h', 0, h - 1); ctx.textAlign = 'right'; ctx.fillText('now · fire power per hour', w, h - 1);
     }
     function drawWxChart(H) {
@@ -1296,13 +1308,14 @@
       line(H.relative_humidity_2m, yR, '#ffc93c', 1.2);
       line(H.wind_gusts_10m, yW, '#ff8a3d', 1.2);
       line(H.wind_speed_10m, yW, '#5fd3ff', 1.8);
-      ctx.fillStyle = '#6f5c4f'; ctx.font = '9px JetBrains Mono, monospace';
+      ctx.fillStyle = '#6f5c4f'; ctx.font = '10px Jost, sans-serif';
       [0, 6, 12, 18].forEach(i => { if (H.time[i]) ctx.fillText(H.time[i].slice(11, 16), x(i) + 1, h - 1); });
       ctx.textAlign = 'right'; ctx.fillText(`${Math.round(maxW)} mph`, w, top + 8);
     }
 
     function untrack() {
       tracked = null; orbiting = false;
+      dispatchEvent(new CustomEvent('fifi:untrack'));
       document.body.classList.remove('tracking');
       $('track').classList.remove('show');
       $('hud-track').classList.remove('show');
