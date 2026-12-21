@@ -322,7 +322,6 @@
         onTileLoad: t => { const c = t?.content?.gltf?.asset?.copyright; if (c) { c.split(';').forEach(x => x.trim() && credits.add(x.trim())); showCredits(); } },
         onTileError: () => {},
         onTilesetError: () => { failed = true; disable(); note('Google rejected the 3D Tiles request. Check that the server key has the Map Tiles API enabled.', true); meta('error'); },
-        operation: 'terrain+draw',
       });
       overlay.setProps({ layers: [tiles, ...(f ? fireLayers(f) : []), ...Object.values(extras).flat()] });
     }
@@ -331,7 +330,8 @@
       if (!(await getPass())) { ops.photoreal = false; if (ops.tracked && !ops.state.layers.terrain) ops.setLayer('terrain', true); return; }
       if (!ops.tracked) return;   // untracked while waiting
       try { await loadScript(DECK); } catch { note('Could not load the 3D renderer. Check your connection.', true); return; }
-      if (!overlay) { overlay = new deck.MapboxOverlay({ interleaved: true, layers: [] }); map.addControl(overlay); }
+      // Drawn as its own canvas over the map: interleaved + terrain mode left most tiles blank.
+      if (!overlay) { overlay = new deck.MapboxOverlay({ interleaved: false, layers: [] }); map.addControl(overlay); }
       active = true; ops.photoreal = true; credits = new Set();
       if (ops.state.layers.terrain) ops.setLayer('terrain', false);   // Google's tiles carry their own terrain
       document.body.classList.add('photoreal');
