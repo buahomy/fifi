@@ -57,6 +57,8 @@
     .x-ctl input[type=range] { width: 100%; accent-color: var(--ember); }
     .x-note { font-size: 0.7rem; color: var(--dim); margin-top: 0.35rem; line-height: 1.4; }
     .x-note.err { color: var(--gold); }
+    .x-g3d-here { margin-top: 0.4rem; width: 100%; font: inherit; font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; padding: 0.38rem; border-radius: 5px; cursor: pointer; background: rgba(154,165,122,0.12); border: 1px solid #7d8a5c; color: #dfe6c8; }
+    .x-g3d-here:hover, .x-g3d-here.on { background: rgba(154,165,122,0.28); }
     #x-vision-ctls.off { opacity: 0.45; pointer-events: none; }
     .g3d-credit { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: 88px; display: none; max-width: min(720px, 90vw);
       font-family: var(--sans); font-size: 0.68rem; color: #fff; background: rgba(0,0,0,0.6); padding: 0.25rem 0.6rem; border-radius: 6px; text-align: center; pointer-events: none; }
@@ -102,7 +104,8 @@
     if (!ground || $('x-photoreal')) return;
     ground.insertAdjacentHTML('beforeend', `
       <label class="lyr"><input type="checkbox" id="x-photoreal" checked><span class="sw" style="background:linear-gradient(90deg,#4a6b3a,#9aa57a)"></span>Photoreal 3D (Google) <kbd>G</kbd><span class="meta" id="x-g3d-meta">…</span></label>
-      <p class="x-note" id="x-g3d-note">Loads when you track a fire.</p>`);
+      <p class="x-note" id="x-g3d-note">Loads when you track a fire.</p>
+      <button type="button" class="x-g3d-here" id="x-g3d-here" hidden>View this spot in 3D</button>`);
     ground.insertAdjacentHTML('afterend', `
       <div class="sec">
         <div class="h">Vision <span>V cycles</span></div>
@@ -328,24 +331,35 @@
     async function enable(f) {
       if (!cfg.maps3d || failed || !$('x-photoreal')?.checked) return;
       if (!(await getPass())) { ops.photoreal = false; if (ops.tracked && !ops.state.layers.terrain) ops.setLayer('terrain', true); return; }
-      if (!ops.tracked) return;   // untracked while waiting
+      if (f && !ops.tracked) return;   // untracked while waiting
       try { await loadScript(DECK); } catch { note('Could not load the 3D renderer. Check your connection.', true); return; }
       // Drawn as its own canvas over the map: interleaved + terrain mode left most tiles blank.
       if (!overlay) { overlay = new deck.MapboxOverlay({ interleaved: false, layers: [] }); map.addControl(overlay); }
       active = true; ops.photoreal = true; credits = new Set();
       if (ops.state.layers.terrain) ops.setLayer('terrain', false);   // Google's tiles carry their own terrain
       document.body.classList.add('photoreal');
-      showCredits(); render(f); note('Photorealistic 3D around this fire. Press Esc for all fires.'); countdown();
+      showCredits(); render(f); note(f ? 'Photorealistic 3D around this fire. Press Esc for all fires.' : 'Photorealistic 3D of this spot. Press the button again to leave.'); hereBtn(); countdown();
     }
+    function hereBtn() { const b = $('x-g3d-here'); if (!b) return; b.hidden = !cfg.maps3d || !!ops.tracked; b.classList.toggle('on', active); b.textContent = active ? 'Leave 3D' : 'View this spot in 3D'; }
     function disable() {
       active = false; ops.photoreal = false; clearInterval(tick);
       document.body.classList.remove('photoreal');
       overlay?.setProps({ layers: [] });
       if (ended && !owner && ops.tracked && !ops.state.layers.terrain) ops.setLayer('terrain', true);   // back to the normal 3D terrain
       if (!failed) { meta(cfg.maps3d ? (ended ? 'used' : 'ready') : 'off'); note(idle()); }
+      hereBtn();
     }
     return {
-      setup() { meta(cfg.maps3d ? 'ready' : 'off'); note(idle()); ops.photoreal = !!cfg.maps3d && !!$('x-photoreal')?.checked; },
+      setup() {
+        meta(cfg.maps3d ? 'ready' : 'off'); note(idle()); ops.photoreal = !!cfg.maps3d && !!$('x-photoreal')?.checked; hereBtn();
+        // Photoreal 3D of wherever the map is looking, not only a tracked fire.
+        $('x-g3d-here')?.addEventListener('click', () => {
+          if (active) { disable(); return; }
+          if (map.getZoom() < 9) { ops.toast?.('Zoom in closer first (a town or a valley), then view it in 3D'); return; }
+          const box = $('x-photoreal'); if (box && !box.checked) box.checked = true;
+          enable(null).then(() => { if (active && map.getPitch() < 45) map.easeTo({ pitch: 60, duration: 1600 }); });
+        });
+      },
       enable, disable, render, get active() { return active; },
       setExtra(key, layers) { extras[key] = layers; if (active) render(ops.tracked); },
     };

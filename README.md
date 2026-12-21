@@ -1,4 +1,4 @@
-# 🔥 fifi — Fire Incident Form Intelligence
+# <img src="public/favicon.svg" width="34" align="top" alt=""> fifi — Fire Incident Form Intelligence
 
 **Live:** https://fifi-tan.vercel.app
 
@@ -51,7 +51,7 @@ Keys: **V** vision · **A** aircraft · **S** satellites · **G** photoreal 3D �
 | Feature | What it does | Source / notes |
 |---|---|---|
 | **Vision modes** (key **V**) | **CRT** (curved glass, scanlines, RGB mask), **Night vision** (green phosphor, grain, tube vignette) and **FLIR** (simulated thermal, with a reticle). Controls: **sensitivity** (gain), **bloom**, **pixelation**, **WHOT/BHOT** (white-hot or black-hot). | A WebGL 2 post-process over the map (and the wind particles). FLIR is a *look*: brightness and fire colors stand in for heat; it is not real thermal imagery. |
-| **Google Photorealistic 3D** (key **G**) | When you track a fire, the camera flies into Google's photoreal 3D city and terrain mesh, with the fire, its perimeter, nearby hotspots and aircraft (at their real altitude) drawn on top. | deck.gl `Tile3DLayer` inside MapLibre. Needs `GOOGLE_MAPS_3D_KEY`: a Google Maps Platform key with the **Map Tiles API** enabled and billing on (1,000 free root loads a month, then about $6 per 1,000). The key stays on the server: the browser asks `/api/3d/session` for a signed, HttpOnly pass cookie, and `/v1/3dtiles/*` relays each tile to Google with the key added (no caching). Public visitors get one 60-second preview per hour; the private access link gets 12 hours. Google's credits are shown on screen as required. |
+| **Google Photorealistic 3D** (key **G**) | When you track a fire, the camera flies into Google's photoreal 3D city and terrain mesh, with the fire, its perimeter, nearby hotspots and aircraft (at their real altitude) drawn on top. | deck.gl `Tile3DLayer` inside MapLibre. Needs `GOOGLE_MAPS_3D_KEY`: a Google Maps Platform key with the **Map Tiles API** enabled and billing on (1,000 free root loads a month, then about $6 per 1,000). The key stays on the server: the browser asks `/api/3d/session` for a signed, HttpOnly pass cookie, and `/v1/3dtiles/*` relays each tile to Google with the key added (no caching). Public visitors get one 60-second preview per hour; the private access link gets 12 hours. **View this spot in 3D** (below the toggle) opens the same 3D anywhere you have zoomed in, such as Malibu, without tracking a fire. Google's credits are shown on screen as required. |
 | **Aircraft** (key **A**) | Live aircraft from the **OpenSky Network** when zoomed in (zoom 5+), pointing the way they fly; amber = below ~8,000 ft. Hover for callsign, altitude, speed. | Relayed by `/api/flights` (OpenSky only allows its own site in browsers). Boxes snap to 0.5° and are cached 20 s, here and on the CDN. OpenSky blocks connections from many cloud servers (including Vercel's), so when it's unreachable the server falls back to **adsb.lol** (free, keyless, open data, ODbL), which also gives aircraft type and registration, and the page shows which source is in use. Optional `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` raise OpenSky's anonymous limit (~400 requests a day) where it is reachable. |
 | **Satellites** (key **S**) | Real-time positions, recomputed every second from orbits (SGP4, satellite.js). **Fire-detection** set (12: NOAA-20/21 VIIRS, Aqua MODIS, Landsat 8/9, Sentinel-2A/B/C, Sentinel-3A/B, GOES-18/19) with sensor swaths and the next 100 min of ground track; or **All active** (~15,700). | `/api/satellites?set=sparse|full` from CelesTrak, cached 2 h (CelesTrak refuses repeat downloads of unchanged data). If the server is refused, the browser fetches CelesTrak directly and keeps a 2-hour copy. |
 | **Military aircraft** (key **M**) | Worldwide military aircraft that broadcast ADS-B, in red, refreshed once a minute. Hover for callsign, type, registration, altitude and speed. | `/api/military` relays adsb.lol's public military feed (open data, ODbL), cached 60 s. Only aircraft with transponders on show up; many military flights don't broadcast. |
@@ -195,7 +195,7 @@ Simple wireframe of the extractor page:
 
 ```
 ┌──────────────────────────────────────────────────┐
-│ 🔥 fifi // fire incident form intelligence   Map │
+│ 🎃 fifi // fire incident form intelligence   Map │
 ├──────────────────────────────────────────────────┤
 │ 1 · YOUR GEMINI API KEY                          │
 │ [ •••••••••••••••••••••••• ] [Show]              │
