@@ -690,7 +690,7 @@
     const CAL_KEY = 'fifi-cctv-cal';
     let on = false, cams = [], list = [], cur = null, pose = null, popup = null, frameImg = null, frameAt = 0, hopTick = 0;
     let coverage = true, projection = true, autohop = false, live = true, skips = 0;
-    let hls = null, videoOn = false, videoLoop = 0, lut = null;
+    let hls = null, videoOn = false, videoLoop = 0, lut = null, drapeTimer = 0, drapeAt = 0;
     const saved = () => { try { return JSON.parse(localStorage.getItem(CAL_KEY) || '{}'); } catch { return {}; } };
     // Starting pose guesses (same priors God's Eye View uses): a listed direction means a road-facing camera.
     function prior(c) {
@@ -940,6 +940,7 @@
       return true;
     }
     function clearDrape() {
+      clearTimeout(drapeTimer);
       if (map.getLayer('x-cctv-drape')) map.removeLayer('x-cctv-drape');
       if (map.getSource('x-cctv-drape')) map.removeSource('x-cctv-drape');
       photoreal.setExtra('cctv', []);
@@ -950,8 +951,11 @@
       try { d = drape(cur, pose, frameImg); } catch (err) { console.warn('cctv drape', err?.message); clearDrape(); $('x-cc-stat').textContent = `${videoOn ? 'Live' : 'Snapshot'} · OK (projection blocked)`; return; }
       const url = d.canvas.toDataURL('image/png');
       const src = map.getSource('x-cctv-drape');
-      if (src) src.updateImage({ url, coordinates: d.coords });
-      else {
+      if (src) {
+        // MapLibre cancels (and logs) an image load still in flight, so space updates out and keep only the newest.
+        clearTimeout(drapeTimer);
+        drapeTimer = setTimeout(() => { drapeAt = Date.now(); map.getSource('x-cctv-drape')?.updateImage({ url, coordinates: d.coords }); }, Math.max(0, 350 - (Date.now() - drapeAt)));
+      } else {
         map.addSource('x-cctv-drape', { type: 'image', url, coordinates: d.coords });
         map.addLayer({ id: 'x-cctv-drape', type: 'raster', source: 'x-cctv-drape', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, map.getLayer('x-cctv') ? 'x-cctv' : undefined);
       }
