@@ -467,30 +467,15 @@
     map = new maplibregl.Map({
       container: 'map', style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-113, 40], zoom: EMBED ? 3.3 : 3.6, minZoom: 2, maxZoom: 16, maxPitch: 78, attributionControl: { compact: true },
-      // No drag, scroll or double-click movement. Details show on hover; pinch (trackpad or touch) and the +/- buttons zoom.
-      dragPan: false, scrollZoom: false, boxZoom: false, dragRotate: false, doubleClickZoom: false,
-      touchZoomRotate: false, touchPitch: false, keyboard: false,
+      // Full map: click-drag pans; scroll, trackpad pinch and double-click zoom (toward the cursor); hover shows details.
+      // The landing-page preview (?embed) stays fixed so scrolling the page never gets caught by the map.
+      dragPan: !EMBED, scrollZoom: !EMBED, doubleClickZoom: !EMBED, touchZoomRotate: !EMBED,
+      boxZoom: false, dragRotate: false, touchPitch: false, keyboard: false,
     });
     if (!EMBED) {
-      // Pinch to zoom toward the cursor. A trackpad pinch arrives as a wheel event with ctrlKey set
-      // (Chrome, Firefox, Edge); a plain two-finger scroll has no ctrlKey and is ignored, so the map never slides.
-      const box = map.getCanvasContainer();
-      let gesture = null;
-      const zoomAt = (z, x, y) => {
-        const r = box.getBoundingClientRect();
-        map.easeTo({ zoom: Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z)), around: map.unproject([x - r.left, y - r.top]), duration: 0 });
-      };
-      box.addEventListener('wheel', e => {
-        if (!e.ctrlKey || gesture) return;
-        e.preventDefault();
-        zoomAt(map.getZoom() - e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.012), e.clientX, e.clientY);
-      }, { passive: false });
-      // Safari sends its own gesture events for a trackpad pinch.
-      box.addEventListener('gesturestart', e => { e.preventDefault(); gesture = { z: map.getZoom() }; });
-      box.addEventListener('gesturechange', e => { e.preventDefault(); if (gesture) zoomAt(gesture.z + Math.log2(e.scale), e.clientX, e.clientY); });
-      box.addEventListener('gestureend', e => { e.preventDefault(); gesture = null; });
-      // Phones and tablets: two-finger pinch zooms (no rotation; one finger still doesn't drag).
-      map.touchZoomRotate.enable(); map.touchZoomRotate.disableRotation();
+      map.touchZoomRotate.disableRotation();   // two-finger pinch zooms without spinning the map
+      // Stop Safari's own page zoom on a trackpad pinch; MapLibre zooms the map from the wheel events.
+      for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) map.getCanvasContainer().addEventListener(ev, e => e.preventDefault());
     }
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-right');
