@@ -652,8 +652,7 @@
 
   // ================================================================ traffic: TomTom live flow if keyed; OSM road network otherwise
   const traffic = (() => {
-    let on = false, roadsKey = '', busy = false;
-    const OVERPASS = ['overpass.kumi.systems', 'overpass.private.coffee', 'overpass-api.de'];
+    let on = false;
     const tomtom = () => `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key=${encodeURIComponent(cfg.tomtom_key)}&t=${Math.floor(Date.now() / 60000)}`;
     function setup() {
       const before = map.getLayer('x-aircraft') ? 'x-aircraft' : undefined;
@@ -661,45 +660,25 @@
         map.addSource('x-traffic', { type: 'raster', tiles: [tomtom()], tileSize: 256, attribution: '© TomTom traffic' });
         map.addLayer({ id: 'x-traffic', type: 'raster', source: 'x-traffic', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9 } }, before);
       }
-      map.addSource('x-roads', { type: 'geojson', data: fc([]), attribution: '© OpenStreetMap contributors' });
-      map.addLayer({ id: 'x-roads', type: 'line', source: 'x-roads', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: {
-        'line-color': ['match', ['get', 'hw'], ['motorway', 'motorway_link'], '#c9d6ff', ['trunk', 'trunk_link'], '#9fb3e6', '#74809e'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 8, ['match', ['get', 'hw'], 'motorway', 1.6, 0.8], 14, ['match', ['get', 'hw'], 'motorway', 5, 2.5]],
+      // Major roads straight from the basemap's OpenStreetMap vector tiles (always available, every zoom).
+      const vsrc = Object.entries(map.getStyle().sources).find(([, v]) => v.type === 'vector')?.[0];
+      if (vsrc) map.addLayer({ id: 'x-roads', type: 'line', source: vsrc, 'source-layer': 'roads',
+        filter: ['in', ['get', 'kind_detail'], ['literal', ['motorway', 'trunk', 'primary', 'motorway_link', 'trunk_link', 'primary_link']]],
+        layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: {
+        'line-color': ['match', ['get', 'kind_detail'], ['motorway', 'motorway_link'], '#c9d6ff', ['trunk', 'trunk_link'], '#9fb3e6', '#74809e'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['match', ['get', 'kind_detail'], 'motorway', 0.8, 0.4], 10, ['match', ['get', 'kind_detail'], 'motorway', 2, 1], 15, ['match', ['get', 'kind_detail'], 'motorway', 6, 3]],
         'line-opacity': 0.85, 'line-dasharray': [3, 1.5] } }, before);
-      map.on('moveend', () => { if (on) roads(); });
     }
     const meta = t => { $('x-traffic-meta').textContent = t; };
-    // Major roads (motorway/trunk/primary) in view, from OpenStreetMap via Overpass. Static map data, not live speeds.
-    async function roads() {
-      if (map.getZoom() < 8.5) { meta(cfg.tomtom_key ? `live · ${hhmm(Date.now())}` : 'zoom in for roads'); map.getSource('x-roads').setData(fc([])); return; }
-      // A tilted view's bounds run to the horizon; keep the query to ~25 km around the centre.
-      const b = map.getBounds(), m = map.getCenter(), r = v => v.toFixed(2), dy = 0.12, dx = 0.12 / Math.cos(toRad(m.lat));
-      const key = [Math.max(b.getSouth(), m.lat - dy), Math.max(b.getWest(), m.lng - dx), Math.min(b.getNorth(), m.lat + dy), Math.min(b.getEast(), m.lng + dx)].map(r).join(',');
-      if (key === roadsKey || busy) return;
-      busy = true; meta('loading roads…');
-      try {
-        const q = `[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|motorway_link|trunk_link)$"](${key});out geom;`;
-        let d = null;
-        for (const host of OVERPASS) {   // public Overpass servers come and go; try the next on failure
-          try { d = await fetch(`https://${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(25000) }).then(x => x.ok ? x.json() : Promise.reject()); break; } catch {}
-        }
-        if (!d) throw new Error('overpass');
-        const feats = (d.elements || []).filter(w => w.geometry).map(w => ({ type: 'Feature', properties: { hw: w.tags.highway, name: w.tags.ref || w.tags.name || '' },
-          geometry: { type: 'LineString', coordinates: w.geometry.map(g => [g.lon, g.lat]) } }));
-        roadsKey = key; map.getSource('x-roads').setData(fc(feats));
-        meta(cfg.tomtom_key ? `live · ${hhmm(Date.now())}` : `${feats.length} roads · not live`);
-      } catch { meta('roads unavailable'); }
-      finally { busy = false; }
-    }
     function tick() { if (on && cfg.tomtom_key) { map.getSource('x-traffic').setTiles([tomtom()]); meta(`live · ${hhmm(Date.now())}`); } }
     function set(v) {
       on = v; $('x-traffic').checked = v;
       if (map.getLayer('x-traffic')) map.setLayoutProperty('x-traffic', 'visibility', v ? 'visible' : 'none');
-      map.setLayoutProperty('x-roads', 'visibility', v && !cfg.tomtom_key ? 'visible' : 'none');
+      if (map.getLayer('x-roads')) map.setLayoutProperty('x-roads', 'visibility', v && !cfg.tomtom_key ? 'visible' : 'none');
       $('x-traffic-note').textContent = cfg.tomtom_key
         ? 'Live traffic flow from TomTom, refreshed every minute. Green is free-flowing, red is slow.'
         : 'Road network from OpenStreetMap (major roads, dashed). OSM has no live speeds; add a free TomTom key (TOMTOM_API_KEY) for live flow.';
-      if (v) { tick(); if (!cfg.tomtom_key) roads(); minute.on(tick); } else { minute.off(tick); meta(''); }
+      if (v) { if (cfg.tomtom_key) tick(); else meta(map.getLayer('x-roads') ? 'OSM roads · not live' : 'unavailable'); minute.on(tick); } else { minute.off(tick); meta(''); }
     }
     return { setup, set, get on() { return on; } };
   })();
