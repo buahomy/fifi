@@ -11,6 +11,7 @@ open fallback, which is handy locally but must not be used on a public site.
 """
 
 import csv
+import hashlib
 import hmac
 import io
 import json
@@ -435,6 +436,95 @@ def cctv_frame():
 
 
 # ---------------------------------------------------------------------------------------------
+# Google Photorealistic 3D Tiles, relayed so the key never reaches the browser. A visitor first asks
+# /api/3d/session for a pass: the private access code gets a long pass, everyone else a 60-second
+# preview, then a cool-down. The pass is a signed, HttpOnly cookie; the relay below checks it on every
+# tile request and adds the key server-side. Tiles are not cached (Google's terms).
+G3D_PREVIEW_S = 60
+G3D_COOLDOWN_S = 3600
+G3D_OWNER_S = 12 * 3600
+G3D_UPSTREAM = "https://tile.googleapis.com/v1/3dtiles/"
+_g3d_recent = {}   # best effort per instance; the cookie is the main limit
+
+
+def maps3d_key():
+    return (os.environ.get("GOOGLE_MAPS_3D_KEY") or "").strip()
+
+
+def _g3d_sign(value: str) -> str:
+    secret = hashlib.sha256(b"fifi-g3d:" + maps3d_key().encode()).digest()
+    return value + "." + hmac.new(secret, value.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _g3d_read(cookie) -> float:
+    """Expiry time of a valid signed cookie, else 0."""
+    if not cookie or "." not in cookie:
+        return 0.0
+    value = cookie.rsplit(".", 1)[0]
+    if not hmac.compare_digest(_g3d_sign(value), cookie):
+        return 0.0
+    try:
+        return float(value.split(":")[0])
+    except ValueError:
+        return 0.0
+
+
+def _client_ip() -> str:
+    return (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?")
+
+
+@app.post("/api/3d/session")
+def g3d_session():
+    if not maps3d_key():
+        return jsonify({"error": "3D tiles are not set up on this site."}), 404
+    now = time.time()
+    owner = code_matches(request.headers.get("X-Access-Code", "").strip())
+    if not owner:
+        left = _g3d_read(request.cookies.get("g3d"))
+        if left > now:   # a preview already running: keep its clock
+            return jsonify({"ok": True, "owner": False, "seconds": int(left - now)})
+        cool = max(_g3d_read(request.cookies.get("g3d_cd")), _g3d_recent.get(_client_ip(), 0) + G3D_COOLDOWN_S)
+        if cool > now:
+            return jsonify({"error": "cooldown", "retry_s": int(cool - now)}), 429
+    seconds = G3D_OWNER_S if owner else G3D_PREVIEW_S
+    response = jsonify({"ok": True, "owner": owner, "seconds": seconds})
+    secure = request.is_secure or request.headers.get("X-Forwarded-Proto") == "https"
+    response.set_cookie("g3d", _g3d_sign(f"{now + seconds:.0f}:{'o' if owner else 'p'}"), max_age=seconds,
+                        httponly=True, secure=secure, samesite="Strict", path="/")
+    if not owner:
+        _g3d_recent[_client_ip()] = now
+        response.set_cookie("g3d_cd", _g3d_sign(f"{now + G3D_COOLDOWN_S:.0f}:c"), max_age=G3D_COOLDOWN_S,
+                            httponly=True, secure=secure, samesite="Strict", path="/")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/v1/3dtiles/<path:sub>")
+def g3d_relay(sub):
+    if not maps3d_key():
+        return jsonify({"error": "3D tiles are not set up on this site."}), 404
+    if _g3d_read(request.cookies.get("g3d")) <= time.time():
+        return jsonify({"error": "3D preview ended."}), 403
+    if ".." in sub or not (sub == "root.json" or sub.startswith("datasets/")):
+        return jsonify({"error": "Not a 3D tiles path."}), 400
+    query = urllib.parse.urlencode([(k, v) for k, v in request.args.items(multi=True) if k != "key"])
+    url = G3D_UPSTREAM + urllib.parse.quote(sub) + ("?" + query if query else "")
+    req = urllib.request.Request(url, headers={"X-Goog-Api-Key": maps3d_key(), "User-Agent": "fifi-wildfire-map",
+                                               "Referer": "https://fifi-tan.vercel.app/"})
+    from flask import Response
+    try:
+        with urllib.request.urlopen(req, timeout=20, context=_SSL) as r:
+            data, ctype, status = r.read(), r.headers.get("Content-Type", "application/octet-stream"), r.status
+    except urllib.error.HTTPError as e:
+        return jsonify({"error": f"Google 3D Tiles returned {e.code}."}), (e.code if e.code in (400, 403, 404, 429) else 502)
+    except Exception:
+        return jsonify({"error": "Google 3D Tiles unavailable."}), 502
+    response = Response(data, status=status, mimetype=ctype.split(";")[0])
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+# ---------------------------------------------------------------------------------------------
 # Satellite orbits (TLEs) from CelesTrak. CelesTrak updates every 2 hours and refuses (403) a repeat
 # download of unchanged data from the same IP, so each set is cached for 2 hours here and on the CDN.
 # "sparse" = satellites whose sensors detect fires or burn scars (from the small weather + resource
@@ -523,8 +613,9 @@ def config():
         },
         "pricing_source": PRICING_SOURCE,
         "calls_per_form": 1,
-        # Browser key for Google Photorealistic 3D Tiles (restrict it to this site and the Map Tiles API).
-        "maps3d_key": os.environ.get("GOOGLE_MAPS_3D_KEY") or None,
+        # Google Photorealistic 3D Tiles: the key stays on the server (see /api/3d/session).
+        "maps3d": bool(maps3d_key()),
+        "maps3d_preview_s": G3D_PREVIEW_S,
         # Optional TomTom key for live traffic flow tiles (browser-visible; restrict it to this site).
         "tomtom_key": os.environ.get("TOMTOM_API_KEY") or None,
     })

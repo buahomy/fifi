@@ -9,7 +9,7 @@
   const DECK = 'https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js';
   const SATJS = 'https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js';
   const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
-  const GOOGLE_3D = 'https://tile.googleapis.com/v1/3dtiles/root.json';
+  const GOOGLE_3D = '/v1/3dtiles/root.json';   // relayed by the server, which holds the key
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scripts = {};
@@ -266,6 +266,31 @@
   // ================================================================ Google Photorealistic 3D Tiles
   const photoreal = (() => {
     let overlay = null, credits = new Set(), active = false, failed = false;
+    let passUntil = 0, owner = false, tick = null, ended = false;
+    const accessCode = () => { try { return localStorage.getItem('ics204_access_code') || ''; } catch { return ''; } };
+    const idle = () => cfg.maps3d ? (ended ? 'Your 1-minute 3D preview is used up. Try again later, or open the private access link.' : `Track a fire for a ${cfg.maps3d_preview_s || 60}-second photoreal 3D preview.`) : '3D tiles are not set up on this site.';
+    async function getPass() {
+      if (passUntil > Date.now()) return true;
+      const code = accessCode();
+      try {
+        const r = await fetch('/api/3d/session', { method: 'POST', headers: code ? { 'X-Access-Code': code } : {} });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 429) { ended = true; note(`3D preview used. Available again in about ${Math.ceil((j.retry_s || 3600) / 60)} min.`); meta('wait'); return false; }
+        if (!r.ok) { note(j.error || 'Could not start 3D.', true); return false; }
+        owner = !!j.owner; passUntil = Date.now() + j.seconds * 1000; return true;
+      } catch { note('Could not start 3D. Check your connection.', true); return false; }
+    }
+    function countdown() {
+      clearInterval(tick);
+      if (owner) { meta('on'); return; }
+      const step = () => {
+        const left = Math.max(0, Math.round((passUntil - Date.now()) / 1000));
+        meta(`0:${String(left).padStart(2, '0')}`);
+        note(`Photoreal 3D preview: ${left}s left. Press Esc for all fires.`);
+        if (!left) { clearInterval(tick); ended = true; disable(); }
+      };
+      step(); tick = setInterval(step, 1000);
+    }
     const note = (t, err) => { const n = $('x-g3d-note'); if (n) { n.textContent = t; n.classList.toggle('err', !!err); } };
     const meta = t => { const m = $('x-g3d-meta'); if (m) m.textContent = t; };
     function showCredits() {
@@ -293,31 +318,34 @@
       if (!overlay) return;
       const tiles = new deck.Tile3DLayer({
         id: 'google-3d', data: GOOGLE_3D,
-        loadOptions: { fetch: { headers: { 'X-GOOG-API-KEY': cfg.maps3d_key } } },
+        loadOptions: { fetch: { credentials: 'same-origin' } },
         onTileLoad: t => { const c = t?.content?.gltf?.asset?.copyright; if (c) { c.split(';').forEach(x => x.trim() && credits.add(x.trim())); showCredits(); } },
         onTileError: () => {},
-        onTilesetError: () => { failed = true; disable(); note('Google rejected the 3D Tiles request. Check that the key has the Map Tiles API enabled and allows this site.', true); meta('error'); },
+        onTilesetError: () => { failed = true; disable(); note('Google rejected the 3D Tiles request. Check that the server key has the Map Tiles API enabled.', true); meta('error'); },
         operation: 'terrain+draw',
       });
       overlay.setProps({ layers: [tiles, ...(f ? fireLayers(f) : []), ...Object.values(extras).flat()] });
     }
     async function enable(f) {
-      if (!cfg.maps3d_key || failed || !$('x-photoreal')?.checked) return;
+      if (!cfg.maps3d || failed || !$('x-photoreal')?.checked) return;
+      if (!(await getPass())) { ops.photoreal = false; if (ops.tracked && !ops.state.layers.terrain) ops.setLayer('terrain', true); return; }
+      if (!ops.tracked) return;   // untracked while waiting
       try { await loadScript(DECK); } catch { note('Could not load the 3D renderer. Check your connection.', true); return; }
       if (!overlay) { overlay = new deck.MapboxOverlay({ interleaved: true, layers: [] }); map.addControl(overlay); }
       active = true; ops.photoreal = true; credits = new Set();
       if (ops.state.layers.terrain) ops.setLayer('terrain', false);   // Google's tiles carry their own terrain
       document.body.classList.add('photoreal');
-      showCredits(); render(f); meta('on'); note('Photorealistic 3D around this fire. Press Esc for all fires.');
+      showCredits(); render(f); note('Photorealistic 3D around this fire. Press Esc for all fires.'); countdown();
     }
     function disable() {
-      active = false; ops.photoreal = false;
+      active = false; ops.photoreal = false; clearInterval(tick);
       document.body.classList.remove('photoreal');
       overlay?.setProps({ layers: [] });
-      if (!failed) { meta(cfg.maps3d_key ? 'ready' : 'needs key'); note(cfg.maps3d_key ? 'Loads when you track a fire.' : 'Add a Google Maps key (GOOGLE_MAPS_3D_KEY) to turn this on.'); }
+      if (ended && !owner && ops.tracked && !ops.state.layers.terrain) ops.setLayer('terrain', true);   // back to the normal 3D terrain
+      if (!failed) { meta(cfg.maps3d ? (ended ? 'used' : 'ready') : 'off'); note(idle()); }
     }
     return {
-      setup() { if (cfg.maps3d_key) { meta('ready'); note('Loads when you track a fire.'); ops.photoreal = !!$('x-photoreal')?.checked; } else { meta('needs key'); note('Add a Google Maps key (GOOGLE_MAPS_3D_KEY) to turn this on.'); ops.photoreal = false; } },
+      setup() { meta(cfg.maps3d ? 'ready' : 'off'); note(idle()); ops.photoreal = !!cfg.maps3d && !!$('x-photoreal')?.checked; },
       enable, disable, render, get active() { return active; },
       setExtra(key, layers) { extras[key] = layers; if (active) render(ops.tracked); },
     };
@@ -1019,7 +1047,7 @@
     cctv.buildPanel();
     $('x-satset').addEventListener('click', e => { const b = e.target.closest('button'); if (b) satellites.setWhich(b.dataset.v); });
     $('x-photoreal').addEventListener('change', e => {
-      ops.photoreal = e.target.checked && !!cfg.maps3d_key;
+      ops.photoreal = e.target.checked && !!cfg.maps3d;
       if (!e.target.checked) photoreal.disable(); else if (ops.tracked) photoreal.enable(ops.tracked);
     });
     addEventListener('keydown', e => {
