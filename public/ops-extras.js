@@ -65,6 +65,33 @@
     .x-pass:last-child { border-bottom: none; }
     .x-pass .s { grid-column: 1 / -1; color: var(--dim); font-size: 0.7rem; }
     .x-pass .t { text-align: right; font-weight: 600; }
+    .x-cc { position: fixed; z-index: 9; left: 294px; bottom: 92px; width: 318px; max-height: calc(100vh - 160px); overflow-y: auto; scrollbar-width: thin;
+      background: rgba(3,12,7,0.9); border: 1px solid rgba(57,255,136,0.35); border-radius: 10px; padding: 0.55rem 0.6rem; color: #c9ffd9;
+      font-family: var(--sans); font-size: 0.72rem; box-shadow: 0 12px 40px rgba(0,0,0,0.5); backdrop-filter: blur(8px); }
+    .x-cc-h { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; }
+    .x-cc-h b { letter-spacing: 0.2em; text-transform: uppercase; color: #39ff88; font-size: 0.74rem; }
+    .x-cc-h span { color: rgba(201,255,217,0.6); font-size: 0.66rem; flex: 1; }
+    .x-cc-h button { background: none; border: 0; color: #c9ffd9; font-size: 1.1rem; cursor: pointer; line-height: 1; }
+    .x-cc-row { display: flex; gap: 0.3rem; margin: 0.35rem 0; flex-wrap: wrap; }
+    .x-cc-row button { flex: 1; font: inherit; font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 0.32rem 0.3rem; border-radius: 5px; cursor: pointer;
+      background: rgba(57,255,136,0.06); color: #c9ffd9; border: 1px solid rgba(57,255,136,0.3); }
+    .x-cc-row button:hover { background: rgba(57,255,136,0.15); }
+    .x-cc-row button.on { background: rgba(57,255,136,0.22); border-color: #39ff88; color: #eafff0; }
+    .x-cc select { width: 100%; font: inherit; font-size: 0.72rem; background: #04140a; color: #eafff0; border: 1px solid rgba(57,255,136,0.35); border-radius: 5px; padding: 0.3rem; }
+    .x-cc-frame { position: relative; margin-top: 0.4rem; aspect-ratio: 16 / 9; background: #020804; border: 1px solid rgba(57,255,136,0.25); border-radius: 6px; overflow: hidden; }
+    .x-cc-frame img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.85) contrast(1.05); }
+    .x-cc-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+    .x-cc-stat { position: absolute; left: 6px; bottom: 5px; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; background: rgba(0,0,0,0.6); padding: 0.1rem 0.4rem; border-radius: 4px; color: #39ff88; }
+    .x-cc-stat.bad { color: var(--gold); }
+    .x-cc-cal { margin-top: 0.45rem; }
+    .x-cc-cal summary { cursor: pointer; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.64rem; color: #39ff88; }
+    .x-cc-cal summary span { text-transform: none; letter-spacing: 0; color: rgba(201,255,217,0.6); }
+    .x-cc-sl { display: grid; grid-template-columns: 52px 1fr 34px 14px; align-items: center; gap: 0.35rem; margin: 0.2rem 0; }
+    .x-cc-sl label { color: rgba(201,255,217,0.75); }
+    .x-cc-sl input { width: 100%; accent-color: #39ff88; }
+    .x-cc-sl b { text-align: right; font-weight: 600; } .x-cc-sl i { font-style: normal; color: rgba(201,255,217,0.55); }
+    .x-cc-foot { margin-top: 0.45rem; padding-top: 0.35rem; border-top: 1px dashed rgba(57,255,136,0.25); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(201,255,217,0.8); }
+    @media (max-width: 900px) { .x-cc { left: 12px; right: 12px; width: auto; } }
   `;
   document.head.appendChild(css);
 
@@ -100,6 +127,14 @@
           <button type="button" data-v="full">All active</button>
         </div>
         <p class="x-note" id="x-sky-note">Aircraft load when zoomed in (live positions, ~10 s old). Satellites are computed from orbits every second.</p>
+      </div>
+      <div class="sec">
+        <div class="h">Live feeds <span>1 frame / min</span></div>
+        <label class="lyr"><input type="checkbox" id="x-mil"><span class="sw" style="background:#ff4d5e"></span>Military aircraft <kbd>M</kbd><span class="meta" id="x-mil-meta"></span></label>
+        <label class="lyr"><input type="checkbox" id="x-quake"><span class="sw" style="background:transparent;border:1.5px solid #a58cff;border-radius:50%"></span>Earthquakes (24 h) <kbd>Q</kbd><span class="meta" id="x-quake-meta"></span></label>
+        <label class="lyr"><input type="checkbox" id="x-traffic"><span class="sw" style="background:linear-gradient(90deg,#34d07a,#ffc93c,#ff3b30)"></span>Traffic / roads <kbd>K</kbd><span class="meta" id="x-traffic-meta"></span></label>
+        <label class="lyr"><input type="checkbox" id="x-cctv"><span class="sw" style="background:#39ff88"></span>Traffic cameras (CCTV) <kbd>C</kbd><span class="meta" id="x-cctv-meta"></span></label>
+        <p class="x-note" id="x-traffic-note">Military: adsb.lol. Quakes: USGS. Cameras: Caltrans + WSDOT, projected onto the ground. Each refreshes once a minute.</p>
       </div>`);
     document.body.insertAdjacentHTML('beforeend', '<div class="x-vhud" id="x-vhud"></div><div class="x-reticle"></div><div class="g3d-credit" id="g3d-credit"></div>');
   }
@@ -251,7 +286,7 @@
           getLineColor: [255, 201, 60, 255], lineWidthUnits: 'pixels', getLineWidth: 3, parameters: noDepth }),
       ];
     }
-    let extra = [];
+    const extras = {};
     function render(f) {
       if (!overlay) return;
       const tiles = new deck.Tile3DLayer({
@@ -262,7 +297,7 @@
         onTilesetError: () => { failed = true; disable(); note('Google rejected the 3D Tiles request. Check that the key has the Map Tiles API enabled and allows this site.', true); meta('error'); },
         operation: 'terrain+draw',
       });
-      overlay.setProps({ layers: [tiles, ...(f ? fireLayers(f) : []), ...extra] });
+      overlay.setProps({ layers: [tiles, ...(f ? fireLayers(f) : []), ...Object.values(extras).flat()] });
     }
     async function enable(f) {
       if (!cfg.maps3d_key || failed || !$('x-photoreal')?.checked) return;
@@ -282,7 +317,7 @@
     return {
       setup() { if (cfg.maps3d_key) { meta('ready'); note('Loads when you track a fire.'); ops.photoreal = !!$('x-photoreal')?.checked; } else { meta('needs key'); note('Add a Google Maps key (GOOGLE_MAPS_3D_KEY) to turn this on.'); ops.photoreal = false; } },
       enable, disable, render, get active() { return active; },
-      setExtra(layers) { extra = layers; if (active) render(ops.tracked); },
+      setExtra(key, layers) { extras[key] = layers; if (active) render(ops.tracked); },
     };
   })();
 
@@ -322,7 +357,7 @@
       clearTimeout(timer);
       if (!on) return;
       timer = setTimeout(load, 30000);
-      if (map.getZoom() < 5) { meta('zoom in'); map.getSource('x-aircraft').setData(fc([])); photoreal.setExtra([]); return; }
+      if (map.getZoom() < 5) { meta('zoom in'); map.getSource('x-aircraft').setData(fc([])); photoreal.setExtra('planes', []); return; }
       const b = map.getBounds(), q = `lamin=${Math.max(-90, b.getSouth()).toFixed(2)}&lomin=${Math.max(-180, b.getWest()).toFixed(2)}&lamax=${Math.min(90, b.getNorth()).toFixed(2)}&lomax=${Math.min(180, b.getEast()).toFixed(2)}`;
       if (busy) return; busy = true;
       try {
@@ -337,7 +372,7 @@
         map.getSource('x-aircraft').setData(fc(feats));
         meta(`${planes.length}`);
         // In photoreal 3D, also draw them at their real altitude.
-        if (photoreal.active && window.deck) photoreal.setExtra([new deck.ScatterplotLayer({ id: 'g3d-planes', data: planes.filter(p => !p[8]),
+        if (photoreal.active && window.deck) photoreal.setExtra('planes', [new deck.ScatterplotLayer({ id: 'g3d-planes', data: planes.filter(p => !p[8]),
           getPosition: p => [p[0], p[1], p[3] || 0], radiusUnits: 'pixels', getRadius: 4, getFillColor: p => (p[3] || 0) < 2500 ? [255, 201, 60] : [127, 214, 255], pickable: false })]);
       } catch { meta('unavailable'); }
       finally { busy = false; }
@@ -345,7 +380,7 @@
     function set(v) {
       on = v; $('x-air').checked = v;
       map.setLayoutProperty('x-aircraft', 'visibility', v ? 'visible' : 'none');
-      if (v) load(); else { clearTimeout(timer); meta(''); photoreal.setExtra([]); popup?.remove(); }
+      if (v) load(); else { clearTimeout(timer); meta(''); photoreal.setExtra('planes', []); popup?.remove(); }
     }
     return { setup, set, get on() { return on; } };
   })();
@@ -504,6 +539,441 @@
     return { setup, set, setWhich, passes, get on() { return on; } };
   })();
 
+  // ================================================================ shared: once-a-minute clock
+  // Everything live below (military aircraft, quakes, traffic tiles, camera frames) refreshes on this one
+  // 60-second beat, so the page advances "one frame per minute" together.
+  const minute = (() => {
+    const subs = new Set();
+    setInterval(() => subs.forEach(fn => { try { fn(); } catch {} }), 60000);
+    return { on: fn => subs.add(fn), off: fn => subs.delete(fn) };
+  })();
+  const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  function hoverPopup() { return new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: '260px', className: 'hover-pop' }); }
+  // Move a point by metres (fine for the few hundred metres a camera sees).
+  function offset(lon, lat, east, north) {
+    return [lon + east / (111320 * Math.cos(toRad(lat))), lat + north / 110540];
+  }
+
+  // ================================================================ military aircraft (adsb.lol /v2/mil)
+  const military = (() => {
+    let on = false, popup = null, planes = [];
+    function setup() {
+      map.addSource('x-mil', { type: 'geojson', data: fc([]) });
+      map.addLayer({ id: 'x-mil', type: 'symbol', source: 'x-mil', layout: {
+        'icon-image': 'x-plane', 'icon-rotate': ['get', 'track'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.42, 8, 0.7, 14, 1.0],
+        'text-field': ['step', ['zoom'], '', 6, ['get', 'callsign']], 'text-size': 10, 'text-offset': [0, 1.4], 'text-anchor': 'top', 'text-optional': true,
+        'text-font': ['Montserrat Medium', 'Open Sans Regular', 'Noto Sans Regular'], visibility: 'none' },
+        paint: { 'icon-color': '#ff4d5e', 'icon-halo-color': '#05080a', 'icon-halo-width': 1.2, 'text-color': '#ffc2c8', 'text-halo-color': '#05080a', 'text-halo-width': 1 } });
+      popup = hoverPopup();
+      map.on('mousemove', 'x-mil', e => {
+        const p = e.features[0].properties;
+        popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pk">Military aircraft</div><div class="pt">${esc(p.callsign || p.reg || p.icao24)}</div>
+          <div class="muted">${p.ground === true || p.ground === 'true' ? 'On the ground' : `${p.alt ? Math.round(p.alt).toLocaleString() + ' ft · ' : ''}${Math.round(p.kt)} kt · heading ${Math.round(p.track)}°`}</div>
+          <div class="muted">${esc([p.type, p.desc].filter(Boolean).join(' · '))}${p.reg ? ` · ${esc(p.reg)}` : ''}</div><div class="muted">adsb.lol military feed · updates each minute</div>`).addTo(map);
+      });
+      map.on('mouseleave', 'x-mil', () => popup.remove());
+    }
+    const meta = t => { $('x-mil-meta').textContent = t; };
+    async function load() {
+      if (!on) return;
+      try {
+        const d = await fetch('/api/military', { signal: AbortSignal.timeout(25000) }).then(r => r.ok ? r.json() : Promise.reject());
+        planes = d.planes || [];
+        map.getSource('x-mil').setData(fc(planes.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p[0], p[1]] },
+          properties: { track: p[2], alt: p[3], kt: p[4], callsign: p[5], icao24: p[6], reg: p[7], type: p[8], desc: p[9], ground: p[10] } }))));
+        meta(`${planes.length} · ${hhmm(d.fetched * 1000)}`);
+        if (photoreal.active && window.deck) photoreal.setExtra('mil', [new deck.ScatterplotLayer({ id: 'g3d-mil', data: planes.filter(p => !p[10]),
+          getPosition: p => [p[0], p[1], (p[3] || 0) / 3.281], radiusUnits: 'pixels', getRadius: 4, getFillColor: [255, 77, 94], parameters: { depthTest: false } })]);
+      } catch { meta('unavailable'); }
+    }
+    function set(v) {
+      on = v; $('x-mil').checked = v;
+      map.setLayoutProperty('x-mil', 'visibility', v ? 'visible' : 'none');
+      if (v) { meta('loading…'); load(); minute.on(load); } else { minute.off(load); meta(''); popup?.remove(); photoreal.setExtra('mil', []); }
+    }
+    return { setup, set, get on() { return on; } };
+  })();
+
+  // ================================================================ earthquakes (USGS, past 24 h)
+  const quakes = (() => {
+    const FEED = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson';
+    let on = false, popup = null, ripple = 0, phase = 0;
+    function setup() {
+      map.addSource('x-quakes', { type: 'geojson', data: fc([]) });
+      const radius = ['interpolate', ['linear'], ['get', 'mag'], 0, 2, 2, 3.5, 4, 7, 6, 14, 8, 24];
+      map.addLayer({ id: 'x-quakes-ripple', type: 'circle', source: 'x-quakes', filter: ['<', ['get', 'ageH'], 1],
+        layout: { visibility: 'none' }, paint: { 'circle-radius': radius, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#e08bff', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': 0.8 } });
+      map.addLayer({ id: 'x-quakes', type: 'circle', source: 'x-quakes', layout: { visibility: 'none' }, paint: {
+        'circle-radius': radius,
+        'circle-color': ['step', ['get', 'ageH'], '#c13bff', 1, '#8f6bff', 6, '#5fa8ff'],
+        'circle-opacity': 0.14, 'circle-stroke-color': ['step', ['get', 'ageH'], '#d36bff', 1, '#a58cff', 6, '#7fbaff'], 'circle-stroke-width': 1.4 } });
+      popup = hoverPopup();
+      map.on('mousemove', 'x-quakes', e => {
+        const p = e.features[0].properties, c = e.features[0].geometry.coordinates;
+        popup.setLngLat(c).setHTML(`<div class="pk">Earthquake</div><div class="pt">M ${(+p.mag).toFixed(1)} · ${esc(p.place)}</div>
+          <div class="muted">${new Date(+p.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${(+p.ageH).toFixed(1)} h ago · ${(+p.depth).toFixed(0)} km deep</div>
+          <div class="muted">USGS${p.tsunami ? ' · tsunami flag' : ''}</div>`).addTo(map);
+      });
+      map.on('mouseleave', 'x-quakes', () => popup.remove());
+    }
+    const meta = t => { $('x-quake-meta').textContent = t; };
+    async function load() {
+      if (!on) return;
+      try {
+        const d = await fetch(FEED, { signal: AbortSignal.timeout(20000), cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject());
+        const now = Date.now();
+        const feats = (d.features || []).filter(f => f.properties.mag != null).map(f => ({ type: 'Feature', geometry: { type: 'Point', coordinates: f.geometry.coordinates.slice(0, 2) },
+          properties: { mag: f.properties.mag, place: f.properties.place || '', time: f.properties.time, ageH: (now - f.properties.time) / 3.6e6, depth: f.geometry.coordinates[2] || 0, tsunami: f.properties.tsunami } }))
+          .sort((a, b) => a.properties.mag - b.properties.mag);
+        map.getSource('x-quakes').setData(fc(feats));
+        const top = feats.length ? feats[feats.length - 1].properties.mag : 0;
+        meta(`${feats.length} · max M${top.toFixed(1)}`);
+        animate(feats.some(f => f.properties.ageH < 1));
+      } catch { meta('unavailable'); }
+    }
+    // A slow ripple on quakes from the past hour.
+    function animate(any) {
+      clearInterval(ripple); ripple = 0;
+      if (!any || !on) return;
+      ripple = setInterval(() => {
+        phase = (phase + 0.04) % 1;
+        map.setPaintProperty('x-quakes-ripple', 'circle-radius', ['+', ['interpolate', ['linear'], ['get', 'mag'], 0, 2, 2, 3.5, 4, 7, 6, 14, 8, 24], phase * 22]);
+        map.setPaintProperty('x-quakes-ripple', 'circle-stroke-opacity', 0.85 * (1 - phase));
+      }, 80);
+    }
+    function set(v) {
+      on = v; $('x-quake').checked = v;
+      for (const id of ['x-quakes', 'x-quakes-ripple']) map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
+      if (v) { meta('loading…'); load(); minute.on(load); } else { minute.off(load); animate(false); meta(''); popup?.remove(); }
+    }
+    return { setup, set, get on() { return on; } };
+  })();
+
+  // ================================================================ traffic: TomTom live flow if keyed; OSM road network otherwise
+  const traffic = (() => {
+    let on = false, roadsKey = '', busy = false;
+    const OVERPASS = ['overpass.kumi.systems', 'overpass.private.coffee', 'overpass-api.de'];
+    const tomtom = () => `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key=${encodeURIComponent(cfg.tomtom_key)}&t=${Math.floor(Date.now() / 60000)}`;
+    function setup() {
+      const before = map.getLayer('x-aircraft') ? 'x-aircraft' : undefined;
+      if (cfg.tomtom_key) {
+        map.addSource('x-traffic', { type: 'raster', tiles: [tomtom()], tileSize: 256, attribution: '© TomTom traffic' });
+        map.addLayer({ id: 'x-traffic', type: 'raster', source: 'x-traffic', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.9 } }, before);
+      }
+      map.addSource('x-roads', { type: 'geojson', data: fc([]), attribution: '© OpenStreetMap contributors' });
+      map.addLayer({ id: 'x-roads', type: 'line', source: 'x-roads', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: {
+        'line-color': ['match', ['get', 'hw'], ['motorway', 'motorway_link'], '#c9d6ff', ['trunk', 'trunk_link'], '#9fb3e6', '#74809e'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 8, ['match', ['get', 'hw'], 'motorway', 1.6, 0.8], 14, ['match', ['get', 'hw'], 'motorway', 5, 2.5]],
+        'line-opacity': 0.85, 'line-dasharray': [3, 1.5] } }, before);
+      map.on('moveend', () => { if (on) roads(); });
+    }
+    const meta = t => { $('x-traffic-meta').textContent = t; };
+    // Major roads (motorway/trunk/primary) in view, from OpenStreetMap via Overpass. Static map data, not live speeds.
+    async function roads() {
+      if (map.getZoom() < 8.5) { meta(cfg.tomtom_key ? `live · ${hhmm(Date.now())}` : 'zoom in for roads'); map.getSource('x-roads').setData(fc([])); return; }
+      // A tilted view's bounds run to the horizon; keep the query to ~25 km around the centre.
+      const b = map.getBounds(), m = map.getCenter(), r = v => v.toFixed(2), dy = 0.12, dx = 0.12 / Math.cos(toRad(m.lat));
+      const key = [Math.max(b.getSouth(), m.lat - dy), Math.max(b.getWest(), m.lng - dx), Math.min(b.getNorth(), m.lat + dy), Math.min(b.getEast(), m.lng + dx)].map(r).join(',');
+      if (key === roadsKey || busy) return;
+      busy = true; meta('loading roads…');
+      try {
+        const q = `[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|motorway_link|trunk_link)$"](${key});out geom;`;
+        let d = null;
+        for (const host of OVERPASS) {   // public Overpass servers come and go; try the next on failure
+          try { d = await fetch(`https://${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data: q }), signal: AbortSignal.timeout(25000) }).then(x => x.ok ? x.json() : Promise.reject()); break; } catch {}
+        }
+        if (!d) throw new Error('overpass');
+        const feats = (d.elements || []).filter(w => w.geometry).map(w => ({ type: 'Feature', properties: { hw: w.tags.highway, name: w.tags.ref || w.tags.name || '' },
+          geometry: { type: 'LineString', coordinates: w.geometry.map(g => [g.lon, g.lat]) } }));
+        roadsKey = key; map.getSource('x-roads').setData(fc(feats));
+        meta(cfg.tomtom_key ? `live · ${hhmm(Date.now())}` : `${feats.length} roads · not live`);
+      } catch { meta('roads unavailable'); }
+      finally { busy = false; }
+    }
+    function tick() { if (on && cfg.tomtom_key) { map.getSource('x-traffic').setTiles([tomtom()]); meta(`live · ${hhmm(Date.now())}`); } }
+    function set(v) {
+      on = v; $('x-traffic').checked = v;
+      if (map.getLayer('x-traffic')) map.setLayoutProperty('x-traffic', 'visibility', v ? 'visible' : 'none');
+      map.setLayoutProperty('x-roads', 'visibility', v && !cfg.tomtom_key ? 'visible' : 'none');
+      $('x-traffic-note').textContent = cfg.tomtom_key
+        ? 'Live traffic flow from TomTom, refreshed every minute. Green is free-flowing, red is slow.'
+        : 'Road network from OpenStreetMap (major roads, dashed). OSM has no live speeds; add a free TomTom key (TOMTOM_API_KEY) for live flow.';
+      if (v) { tick(); if (!cfg.tomtom_key) roads(); minute.on(tick); } else { minute.off(tick); meta(''); }
+    }
+    return { setup, set, get on() { return on; } };
+  })();
+
+  // ================================================================ CCTV mesh: public traffic cameras projected onto the ground
+  const cctv = (() => {
+    const CAL_KEY = 'fifi-cctv-cal';
+    let on = false, cams = [], list = [], cur = null, pose = null, popup = null, frameImg = null, frameAt = 0, hopTick = 0;
+    let coverage = true, projection = true, autohop = false, skips = 0;
+    const saved = () => { try { return JSON.parse(localStorage.getItem(CAL_KEY) || '{}'); } catch { return {}; } };
+    // Starting pose guesses (same priors God's Eye View uses): a listed direction means a road-facing camera.
+    function prior(c) {
+      return c.hdg != null ? { hdg: c.hdg, pitch: -24, fov: 56, range: 210, h: 10, n: 0, e: 0, guess: false }
+                           : { hdg: 0, pitch: -18, fov: 44, range: 145, h: 8, n: 0, e: 0, guess: true };
+    }
+    const frameUrl = c => {
+      const t = Math.floor(Date.now() / 60000);
+      return c.cors ? `${c.url}${c.url.includes('?') ? '&' : '?'}t=${t}` : `/api/cctv/frame?u=${encodeURIComponent(c.url)}&t=${t}`;
+    };
+
+    // ---- geometry
+    function camPos(c, p) { return offset(c.lon, c.lat, p.e, p.n); }
+    function cone(c, p, n = 14) {
+      const [lon, lat] = camPos(c, p), pts = [[lon, lat]];
+      for (let i = 0; i <= n; i++) {
+        const b = toRad(p.hdg - p.fov / 2 + p.fov * i / n);
+        pts.push(offset(lon, lat, Math.sin(b) * p.range, Math.cos(b) * p.range));
+      }
+      pts.push([lon, lat]);
+      return pts;
+    }
+    // Ground footprint of the camera's view: near and far edges where the lowest and highest rays meet the ground.
+    function footprint(c, p, aspect) {
+      const vfov = p.fov * aspect, dn = -p.pitch + vfov / 2, df = -p.pitch - vfov / 2;
+      const near = dn >= 89 ? 0 : p.h / Math.tan(toRad(Math.min(89, dn)));
+      const far = df <= 0.5 ? p.range : Math.min(p.range, p.h / Math.tan(toRad(df)));
+      const half = d => Math.hypot(d, p.h) * Math.tan(toRad(p.fov / 2));
+      const [lon, lat] = camPos(c, p), hd = toRad(p.hdg);
+      const pt = (fwd, side) => offset(lon, lat, Math.sin(hd) * fwd + Math.cos(hd) * side, Math.cos(hd) * fwd - Math.sin(hd) * side);
+      return { near, far, quad: [pt(far, -half(far)), pt(far, half(far)), pt(near, half(near)), pt(near, -half(near))] };
+    }
+    // Drape: for every ground pixel, trace back through a pinhole camera to the frame pixel that saw it.
+    // (A plain 4-corner image stretch would bend along its diagonal; this keeps straight road lines straight.)
+    function drape(c, p, img) {
+      const W = img.naturalWidth, H = img.naturalHeight, aspect = H / W;
+      const fp = footprint(c, p, aspect);
+      const xs = fp.quad.map(q => q[0]), ys = fp.quad.map(q => q[1]);
+      const [lon, lat] = camPos(c, p);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const mx = 111320 * Math.cos(toRad(lat)), my = 110540;
+      const wM = (maxX - minX) * mx, hM = (maxY - minY) * my;
+      const S = 384, ow = Math.max(8, Math.round(wM >= hM ? S : S * wM / hM)), oh = Math.max(8, Math.round(hM >= wM ? S : S * hM / wM));
+      const src = document.createElement('canvas'); src.width = W; src.height = H;
+      const sx = src.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0);
+      const sd = sx.getImageData(0, 0, W, H).data;
+      const out = document.createElement('canvas'); out.width = ow; out.height = oh;
+      const ox = out.getContext('2d'), od = ox.createImageData(ow, oh);
+      const th = toRad(p.hdg), ph = toRad(p.pitch), tx = Math.tan(toRad(p.fov / 2)), ty = Math.tan(toRad(p.fov * aspect / 2));
+      const F = [Math.sin(th) * Math.cos(ph), Math.cos(th) * Math.cos(ph), Math.sin(ph)];
+      const R = [Math.cos(th), -Math.sin(th), 0];
+      const U = [-Math.sin(th) * Math.sin(ph), -Math.cos(th) * Math.sin(ph), Math.cos(ph)];
+      for (let j = 0; j < oh; j++) {
+        const north = (maxY - (j + 0.5) / oh * (maxY - minY) - lat) * my;
+        for (let i = 0; i < ow; i++) {
+          const east = (minX + (i + 0.5) / ow * (maxX - minX) - lon) * mx;
+          const dist = Math.hypot(east, north);
+          if (dist > p.range) continue;
+          const vx = east, vy = north, vz = -p.h;
+          const cz = vx * F[0] + vy * F[1] + vz * F[2];
+          if (cz <= 0.1) continue;
+          const u = 0.5 + (vx * R[0] + vy * R[1]) / (cz * 2 * tx);
+          const v = 0.5 - (vx * U[0] + vy * U[1] + vz * U[2]) / (cz * 2 * ty);
+          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+          const si = ((v * H | 0) * W + (u * W | 0)) * 4, oi = (j * ow + i) * 4;
+          od.data[oi] = sd[si]; od.data[oi + 1] = sd[si + 1]; od.data[oi + 2] = sd[si + 2];
+          od.data[oi + 3] = 235 * Math.min(1, (1 - dist / p.range) * 4);   // fade out at the range limit
+        }
+      }
+      ox.putImageData(od, 0, 0);
+      return { canvas: out, coords: [[minX, maxY], [maxX, maxY], [maxX, minY], [minX, minY]], fp };
+    }
+
+    // ---- map layers
+    function setup() {
+      map.addSource('x-cctv', { type: 'geojson', data: fc([]) });
+      map.addSource('x-cctv-cov', { type: 'geojson', data: fc([]) });
+      map.addLayer({ id: 'x-cctv-cov', type: 'fill', source: 'x-cctv-cov', layout: { visibility: 'none' }, paint: {
+        'fill-color': ['case', ['get', 'sel'], '#39ff88', '#5fd3ff'], 'fill-opacity': ['case', ['get', 'sel'], 0.16, 0.07] } });
+      map.addLayer({ id: 'x-cctv-cov-line', type: 'line', source: 'x-cctv-cov', layout: { visibility: 'none' }, paint: {
+        'line-color': ['case', ['get', 'sel'], '#39ff88', '#5fd3ff'], 'line-width': ['case', ['get', 'sel'], 1.6, 0.6], 'line-opacity': 0.8 } });
+      map.addLayer({ id: 'x-cctv', type: 'circle', source: 'x-cctv', layout: { visibility: 'none' }, paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 1.6, 10, 3.5, 15, 6],
+        'circle-color': ['case', ['get', 'sel'], '#39ff88', ['==', ['get', 'p'], 'WSDOT'], '#a0e7ff', '#5fd3ff'],
+        'circle-stroke-color': '#031208', 'circle-stroke-width': 1 } });
+      popup = hoverPopup();
+      map.on('mousemove', 'x-cctv', e => {
+        const p = e.features[0].properties;
+        popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pk">Traffic camera</div><div class="pt">${esc(p.name)}</div>
+          <div class="muted">${esc(p.p)} · ${p.hdg === '' || p.hdg == null ? 'direction not listed' : `faces ~${p.hdg}°`} · click to open</div>`).addTo(map);
+        map.getCanvas().style.cursor = 'pointer';
+      });
+      map.on('mouseleave', 'x-cctv', () => { popup.remove(); map.getCanvas().style.cursor = ''; });
+      map.on('click', 'x-cctv', e => { const c = cams.find(x => x.id === e.features[0].properties.id); if (c) select(c, true); });
+      map.on('moveend', () => { if (on) { relist(); drawPoints(); } });
+    }
+    function drawPoints() {
+      map.getSource('x-cctv').setData(fc(cams.map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+        properties: { id: c.id, name: c.name, p: c.p, hdg: c.hdg ?? '', sel: c === cur } }))));
+      const feats = [];
+      if (coverage) for (const c of list.slice(0, 40)) {
+        const p = c === cur ? pose : (saved()[c.url] || prior(c));
+        if (c.hdg == null && c !== cur && !saved()[c.url]) continue;   // no direction: no cone until calibrated
+        feats.push({ type: 'Feature', properties: { sel: c === cur }, geometry: { type: 'Polygon', coordinates: [cone(c, p)] } });
+      }
+      map.getSource('x-cctv-cov').setData(fc(feats));
+    }
+    function center() { const f = ops.tracked; if (f) { const c = f.geometry.coordinates; return [c[0], c[1]]; } const m = map.getCenter(); return [m.lng, m.lat]; }
+    function relist() {
+      const [lon, lat] = center();
+      for (const c of cams) c.d = distKm(lat, lon, c.lat, c.lon);
+      list = cams.slice().sort((a, b) => a.d - b.d).slice(0, 80);
+      if (cur && !list.includes(cur)) list.unshift(cur);
+      $('x-cc-sel').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c === cur ? ' selected' : ''}>${esc(c.name)} · ${c.d < 10 ? c.d.toFixed(1) : Math.round(c.d)} km</option>`).join('');
+    }
+
+    // ---- panel
+    const SLIDERS = [['hdg', 'Heading', 0, 359, 1, '°'], ['pitch', 'Pitch', -70, -3, 1, '°'], ['fov', 'FOV', 15, 100, 1, '°'], ['range', 'Range', 40, 800, 5, 'm'],
+                     ['h', 'Height', 3, 60, 1, 'm'], ['n', 'North', -60, 60, 1, 'm'], ['e', 'East', -60, 60, 1, 'm']];
+    function buildPanel() {
+      document.body.insertAdjacentHTML('beforeend', `
+      <div class="x-cc" id="x-cc" hidden>
+        <div class="x-cc-h"><b>CCTV mesh</b><span id="x-cc-count"></span><button type="button" id="x-cc-x" aria-label="Close camera panel">×</button></div>
+        <div class="x-cc-row">
+          <button type="button" data-a="nearest">Nearest</button><button type="button" data-a="prev">◀ Prev</button><button type="button" data-a="next">Next ▶</button><button type="button" data-a="focus">Focus</button>
+        </div>
+        <select id="x-cc-sel" aria-label="Camera"></select>
+        <div class="x-cc-row">
+          <button type="button" data-t="coverage" class="on">Coverage</button><button type="button" data-t="projection" class="on">Projection</button><button type="button" data-t="autohop">Auto hop</button>
+        </div>
+        <div class="x-cc-frame"><img id="x-cc-img" alt="Latest camera frame"><span class="x-cc-scan"></span><span class="x-cc-stat" id="x-cc-stat">Snapshot · …</span></div>
+        <details class="x-cc-cal"><summary>Calibration <span id="x-cc-guess"></span></summary>
+          ${SLIDERS.map(([k, l, a, b, st, u]) => `<div class="x-cc-sl"><label for="x-cc-${k}">${l}</label><input type="range" id="x-cc-${k}" data-k="${k}" min="${a}" max="${b}" step="${st}"><b id="x-cc-${k}-v"></b><i>${u}</i></div>`).join('')}
+          <div class="x-cc-row"><button type="button" data-a="save">Save cal</button><button type="button" data-a="reset">Reset cal</button></div>
+          <p class="x-note">Turn heading until roads in the frame line up with the map. Saved on this device.</p>
+        </details>
+        <div class="x-cc-foot" id="x-cc-foot"></div>
+      </div>`);
+      $('x-cc-x').onclick = () => set(false);
+      $('x-cc').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        const a = b.dataset.a, t = b.dataset.t, i = list.indexOf(cur);
+        if (a === 'nearest') { relist(); skips = 8; select(list[0], false, true); }
+        else if (a === 'prev') select(list[(i - 1 + list.length) % list.length], false);
+        else if (a === 'next') select(list[(i + 1) % list.length], false);
+        else if (a === 'focus') focus();
+        else if (a === 'save') { const s = saved(); s[cur.url] = { ...pose, guess: false }; localStorage.setItem(CAL_KEY, JSON.stringify(s)); ops.toast?.('Calibration saved for this camera'); updateUi(); }
+        else if (a === 'reset') { const s = saved(); delete s[cur.url]; localStorage.setItem(CAL_KEY, JSON.stringify(s)); pose = prior(cur); updateUi(); drawPoints(); render(); }
+        else if (t) {
+          if (t === 'coverage') coverage = !coverage; else if (t === 'projection') projection = !projection; else autohop = !autohop;
+          b.classList.toggle('on', t === 'coverage' ? coverage : t === 'projection' ? projection : autohop);
+          for (const id of ['x-cctv-cov', 'x-cctv-cov-line']) map.setLayoutProperty(id, 'visibility', on && coverage ? 'visible' : 'none');
+          drawPoints(); render();
+        }
+      });
+      $('x-cc-sel').addEventListener('change', e => select(cams.find(c => c.id === e.target.value), false));
+      $('x-cc').addEventListener('input', e => {
+        const k = e.target.dataset.k; if (!k) return;
+        pose[k] = +e.target.value; updateUi(); drawPoints(); render();
+      });
+    }
+    function updateUi() {
+      for (const [k] of SLIDERS) { $(`x-cc-${k}`).value = pose[k]; $(`x-cc-${k}-v`).textContent = pose[k]; }
+      $('x-cc-guess').textContent = saved()[cur.url] ? '· saved' : pose.guess ? '· direction not listed, set heading' : '· starting guess';
+      $('x-cc-foot').textContent = `${cur.p} · HDG ${Math.round(pose.hdg)}° · FOV ${pose.fov}° · RANGE ${pose.range}m${projection ? ' · DRAPE' : ''}`;
+    }
+    function focus() {
+      if (!cur) return;
+      const [lon, lat] = camPos(cur, pose), ahead = offset(lon, lat, Math.sin(toRad(pose.hdg)) * pose.range * 0.45, Math.cos(toRad(pose.hdg)) * pose.range * 0.45);
+      map.flyTo({ center: ahead, zoom: 16.6, pitch: 62, bearing: pose.hdg, duration: 2200, essential: true });
+    }
+    function select(c, fly, keepSkips) {
+      if (!c) return;
+      if (!keepSkips) skips = 0;
+      cur = c; pose = { ...prior(c), ...(saved()[c.url] || {}) };
+      relist(); updateUi(); drawPoints();
+      frameImg = null; loadFrame();
+      if (fly) focus();
+    }
+
+    // ---- frame (one per minute) + projection
+    // Offline Caltrans cameras keep serving a white "Temporarily Unavailable" card; don't drape that.
+    function isPlaceholder(img) {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 18;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 32, 18);
+      const d = x.getImageData(0, 0, 32, 18).data; let white = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) white++;
+      return white / (d.length / 4) > 0.55;
+    }
+    function loadFrame() {
+      if (!cur || !on) return;
+      const c = cur, url = frameUrl(c), img = new Image();
+      img.crossOrigin = 'anonymous';
+      $('x-cc-stat').textContent = 'Snapshot · loading…';
+      img.onload = () => {
+        if (c !== cur) return;
+        if (isPlaceholder(img)) {
+          $('x-cc-img').src = img.src; $('x-cc-stat').textContent = 'Snapshot · camera offline'; $('x-cc-stat').classList.add('bad'); frameImg = null; clearDrape();
+          if (skips-- > 0) { const i = list.indexOf(cur); select(list[(i + 1) % list.length], false, true); }
+          return;
+        }
+        skips = 0; frameImg = img; frameAt = Date.now();
+        $('x-cc-img').src = img.src;
+        $('x-cc-stat').textContent = `Snapshot · OK · ${hhmm(frameAt)}`;
+        $('x-cc-stat').classList.remove('bad');
+        render();
+      };
+      img.onerror = () => { if (c !== cur) return; $('x-cc-stat').textContent = 'Snapshot · camera offline'; $('x-cc-stat').classList.add('bad'); clearDrape(); };
+      img.src = url;
+    }
+    function clearDrape() {
+      if (map.getLayer('x-cctv-drape')) map.removeLayer('x-cctv-drape');
+      if (map.getSource('x-cctv-drape')) map.removeSource('x-cctv-drape');
+      photoreal.setExtra('cctv', []);
+    }
+    function render() {
+      if (!on || !cur || !frameImg || !projection) { clearDrape(); return; }
+      let d;
+      try { d = drape(cur, pose, frameImg); } catch { clearDrape(); $('x-cc-stat').textContent = 'Snapshot · OK (projection blocked)'; return; }
+      const url = d.canvas.toDataURL('image/png');
+      const src = map.getSource('x-cctv-drape');
+      if (src) src.updateImage({ url, coordinates: d.coords });
+      else {
+        map.addSource('x-cctv-drape', { type: 'image', url, coordinates: d.coords });
+        map.addLayer({ id: 'x-cctv-drape', type: 'raster', source: 'x-cctv-drape', paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, map.getLayer('x-cctv') ? 'x-cctv' : undefined);
+      }
+      // Photoreal 3D: frustum lines from the camera (at mount height) to the footprint corners, plus the draped frame.
+      if (photoreal.active && window.deck) {
+        const z0 = cur.elev || 0, [lon, lat] = camPos(cur, pose), top = [lon, lat, z0 + pose.h];
+        const nd = { depthTest: false, depthCompare: 'always' };
+        photoreal.setExtra('cctv', [
+          new deck.BitmapLayer({ id: 'g3d-cctv-drape', image: d.canvas, bounds: d.coords.map(q => [q[0], q[1], z0]), parameters: nd, opacity: 0.9 }),
+          new deck.LineLayer({ id: 'g3d-cctv-frustum', data: d.fp.quad.map(q => [top, [q[0], q[1], z0]]).concat(d.fp.quad.map((q, i, a) => [[q[0], q[1], z0], [a[(i + 1) % 4][0], a[(i + 1) % 4][1], z0]])),
+            getSourcePosition: s => s[0], getTargetPosition: s => s[1], getColor: [57, 255, 136, 230], getWidth: 1.5, widthUnits: 'pixels', parameters: nd }),
+        ]);
+      }
+    }
+    function tick() {
+      if (!on) return;
+      if (autohop && list.length) { const i = list.indexOf(cur); select(list[(i + 1) % list.length], true); return; }
+      loadFrame();
+    }
+
+    async function set(v) {
+      on = v; $('x-cctv').checked = v; $('x-cc').hidden = !v;
+      for (const id of ['x-cctv']) map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
+      for (const id of ['x-cctv-cov', 'x-cctv-cov-line']) map.setLayoutProperty(id, 'visibility', v && coverage ? 'visible' : 'none');
+      if (!v) { minute.off(tick); clearDrape(); popup?.remove(); $('x-cctv-meta').textContent = ''; return; }
+      minute.on(tick);
+      if (!cams.length) {
+        $('x-cctv-meta').textContent = 'loading…';
+        try {
+          const d = await fetch('/api/cctv', { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.json() : Promise.reject());
+          cams = d.cams.map(r => ({ id: r[0], name: r[1], lat: r[2], lon: r[3], hdg: r[4], p: r[5], url: r[6], cors: !!r[7], elev: r[8] }));
+        } catch { $('x-cctv-meta').textContent = 'unavailable'; $('x-cc-stat').textContent = 'Camera list unavailable'; return; }
+      }
+      $('x-cctv-meta').textContent = cams.length.toLocaleString();
+      $('x-cc-count').textContent = `${cams.length.toLocaleString()} cams · CA + WA`;
+      relist();
+      if (!on) return;
+      if (!cur) { skips = 8; select(list[0], false, true); } else { drawPoints(); loadFrame(); }
+    }
+    return { setup, set, buildPanel, get on() { return on; }, refresh: () => { if (on) { relist(); drawPoints(); } } };
+  })();
+
   // ================================================================ wiring
   function wire() {
     buildPanel();
@@ -518,6 +988,11 @@
     }
     $('x-air').addEventListener('change', e => aircraft.set(e.target.checked));
     $('x-sat').addEventListener('change', e => satellites.set(e.target.checked));
+    $('x-mil').addEventListener('change', e => military.set(e.target.checked));
+    $('x-quake').addEventListener('change', e => quakes.set(e.target.checked));
+    $('x-traffic').addEventListener('change', e => traffic.set(e.target.checked));
+    $('x-cctv').addEventListener('change', e => cctv.set(e.target.checked));
+    cctv.buildPanel();
     $('x-satset').addEventListener('click', e => { const b = e.target.closest('button'); if (b) satellites.setWhich(b.dataset.v); });
     $('x-photoreal').addEventListener('change', e => {
       ops.photoreal = e.target.checked && !!cfg.maps3d_key;
@@ -529,9 +1004,13 @@
       if (k === 'v') { const order = ['off', 'crt', 'nv', 'flir']; vision.set(order[(order.indexOf(vision.mode) + 1) % order.length]); }
       else if (k === 'a') aircraft.set(!aircraft.on);
       else if (k === 's') satellites.set(!satellites.on);
+      else if (k === 'm') military.set(!military.on);
+      else if (k === 'q') quakes.set(!quakes.on);
+      else if (k === 'k') traffic.set(!traffic.on);
+      else if (k === 'c') cctv.set(!cctv.on);
       else if (k === 'g') { $('x-photoreal').checked = !$('x-photoreal').checked; $('x-photoreal').dispatchEvent(new Event('change')); }
     });
-    addEventListener('fifi:track', e => { photoreal.enable(e.detail); satellites.passes(e.detail); });
+    addEventListener('fifi:track', e => { photoreal.enable(e.detail); satellites.passes(e.detail); cctv.refresh(); });
     addEventListener('fifi:track-rendered', e => satellites.passes(e.detail));
     addEventListener('fifi:untrack', () => photoreal.disable());
   }
@@ -542,6 +1021,10 @@
     wire();
     aircraft.setup();
     satellites.setup();
+    military.setup();
+    quakes.setup();
+    traffic.setup();
+    cctv.setup();
     photoreal.setup();
     if (ops.tracked) { satellites.passes(ops.tracked); photoreal.enable(ops.tracked); }
   }

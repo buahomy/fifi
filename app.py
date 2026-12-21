@@ -317,6 +317,120 @@ def flights():
 
 
 # ---------------------------------------------------------------------------------------------
+# Military aircraft: adsb.lol's public military feed (ADS-B Exchange-style community data, ODbL),
+# relayed and cached 60 s so the map updates once a minute.
+_mil_cache = {"at": 0.0, "body": None}
+
+
+@app.get("/api/military")
+def military():
+    if _mil_cache["body"] is None or time.time() - _mil_cache["at"] > 60:
+        text = _download("https://api.adsb.lol/v2/mil", timeout=15)
+        if text:
+            planes = []
+            for a in json.loads(text).get("ac") or []:
+                if a.get("lat") is None or a.get("lon") is None:
+                    continue
+                ground = a.get("alt_baro") == "ground"
+                alt = a.get("alt_baro") if isinstance(a.get("alt_baro"), (int, float)) else None
+                planes.append([round(a["lon"], 4), round(a["lat"], 4), round(a.get("track") or a.get("true_heading") or 0),
+                               None if ground else alt, round(a.get("gs") or 0), (a.get("flight") or "").strip(), a.get("hex", ""),
+                               a.get("r") or "", a.get("t") or "", a.get("desc") or a.get("ownOp") or "", ground])
+            _mil_cache.update(at=time.time(), body={"source": "adsb.lol military feed (ODbL)", "count": len(planes),
+                "fields": ["lon", "lat", "track_deg", "alt_ft", "speed_kt", "callsign", "icao24", "reg", "type", "desc", "on_ground"],
+                "planes": planes})
+        elif _mil_cache["body"] is None:
+            return jsonify({"error": "Military aircraft feed is unavailable right now."}), 502
+    response = jsonify(dict(_mil_cache["body"], fetched=int(_mil_cache["at"])))
+    response.headers["Cache-Control"] = "public, max-age=60, s-maxage=60"
+    return response
+
+
+# ---------------------------------------------------------------------------------------------
+# Public traffic cameras (CCTV) in fire country: Caltrans (California, 12 districts) and WSDOT
+# (Washington). Catalog cached 30 min; frames are stills the agencies refresh about once a minute.
+# Heading comes from each camera's listed direction (low confidence when it has none); the page lets
+# people calibrate heading, tilt, field of view, range and height.
+CALTRANS_CCTV = "https://cwwp2.dot.ca.gov/data/d{d}/cctv/cctvStatusD{d:02d}.json"
+WSDOT_CCTV = "https://data.wsdot.wa.gov/travelcenter/Cameras.json"
+FRAME_HOSTS = {"cwwp2.dot.ca.gov", "images.wsdot.wa.gov"}   # the only hosts the frame relay will fetch
+COMPASS = {"north": 0, "northbound": 0, "n": 0, "east": 90, "eastbound": 90, "e": 90, "south": 180, "southbound": 180, "s": 180,
+           "west": 270, "westbound": 270, "w": 270}
+_cctv_cache = {"at": 0.0, "body": None}
+
+
+def _cctv_catalog():
+    if _cctv_cache["body"] is not None and time.time() - _cctv_cache["at"] < 1800:
+        return _cctv_cache["body"]
+    urls = [CALTRANS_CCTV.format(d=d) for d in range(1, 13)] + [WSDOT_CCTV]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        texts = list(pool.map(lambda u: _download(u, timeout=30), urls))
+    cams = []
+    for d, text in enumerate(texts[:12], start=1):
+        if not text:
+            continue
+        for row in json.loads(text).get("data") or []:
+            c = row.get("cctv") or {}
+            loc = c.get("location") or {}
+            url = ((c.get("imageData") or {}).get("static") or {}).get("currentImageURL") or ""
+            if str(c.get("inService")).lower() != "true" or not url.startswith("https://cwwp2.dot.ca.gov/"):
+                continue
+            try:
+                lat, lon = float(loc["latitude"]), float(loc["longitude"])
+            except (KeyError, ValueError):
+                continue
+            hdg = COMPASS.get(str(loc.get("direction") or "").strip().lower())
+            name = str(loc.get("locationName") or "").strip() or f"Caltrans D{d} camera"
+            elev = loc.get("elevation")
+            cams.append([f"ca{d}-{len(cams)}", name, round(lat, 5), round(lon, 5), hdg, "Caltrans", url, 1,
+                         float(elev) * 0.3048 if str(elev or "").replace(".", "", 1).isdigit() else None])
+    if texts[12]:
+        for f in json.loads(texts[12].encode("latin-1", "replace").decode("windows-1252", "replace")).get("features") or []:
+            a, g = f.get("attributes") or {}, f.get("geometry") or {}
+            url = a.get("ImageURL") or ""
+            if not url.startswith("https://images.wsdot.wa.gov/") or g.get("x") is None:
+                continue
+            lon = g["x"] / 6378137 * 180 / math.pi
+            lat = (2 * math.atan(math.exp(g["y"] / 6378137)) - math.pi / 2) * 180 / math.pi
+            cams.append([f"wa-{a.get('CameraID')}", str(a.get("CameraTitle") or "WSDOT camera").strip(), round(lat, 5), round(lon, 5),
+                         COMPASS.get(str(a.get("CompassDirection") or "").strip().lower()), "WSDOT", url, 0, None])
+    if cams:
+        _cctv_cache.update(at=time.time(), body={"count": len(cams), "fetched": int(time.time()),
+            "fields": ["id", "name", "lat", "lon", "heading_deg", "provider", "image_url", "cors_ok", "elevation_m"], "cams": cams,
+            "sources": "Caltrans CWWP2 (public), WSDOT Travel Center (public low-volume feed)"})
+    return _cctv_cache["body"]
+
+
+@app.get("/api/cctv")
+def cctv():
+    body = _cctv_catalog()
+    if not body:
+        return jsonify({"error": "Traffic camera catalogs are unavailable right now."}), 502
+    response = jsonify(body)
+    response.headers["Cache-Control"] = "public, max-age=900, s-maxage=1800"
+    return response
+
+
+@app.get("/api/cctv/frame")
+def cctv_frame():
+    url = request.args.get("u", "")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in FRAME_HOSTS or not parsed.path.lower().endswith((".jpg", ".jpeg")):
+        return jsonify({"error": "Only Caltrans and WSDOT camera images can be relayed."}), 400
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "fifi-wildfire-map"})
+        with urllib.request.urlopen(req, timeout=10, context=_SSL) as r:
+            data = r.read(3 * 1024 * 1024)
+    except Exception:
+        return jsonify({"error": "Camera image unavailable."}), 502
+    from flask import Response
+    response = Response(data, mimetype="image/jpeg")
+    response.headers["Cache-Control"] = "public, max-age=60, s-maxage=60"   # one frame per minute
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return response
+
+
+# ---------------------------------------------------------------------------------------------
 # Satellite orbits (TLEs) from CelesTrak. CelesTrak updates every 2 hours and refuses (403) a repeat
 # download of unchanged data from the same IP, so each set is cached for 2 hours here and on the CDN.
 # "sparse" = satellites whose sensors detect fires or burn scars (from the small weather + resource
@@ -407,6 +521,8 @@ def config():
         "calls_per_form": 1,
         # Browser key for Google Photorealistic 3D Tiles (restrict it to this site and the Map Tiles API).
         "maps3d_key": os.environ.get("GOOGLE_MAPS_3D_KEY") or None,
+        # Optional TomTom key for live traffic flow tiles (browser-visible; restrict it to this site).
+        "tomtom_key": os.environ.get("TOMTOM_API_KEY") or None,
     })
 
 
