@@ -118,7 +118,7 @@ def air_page():
 
 
 # Home-screen install files (Vercel serves public/ directly; this covers local runs).
-@app.get("/<any('manifest.webmanifest', 'sw.js', 'ops-extras.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'):name>")
+@app.get("/<any('manifest.webmanifest', 'sw.js', 'ops-extras.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png','favicon.svg','favicon-32.png'):name>")
 def app_files(name):
     mime = {"webmanifest": "application/manifest+json", "js": "text/javascript"}.get(name.rsplit(".", 1)[-1])
     return send_from_directory(PUBLIC, name, mimetype=mime)
@@ -348,7 +348,8 @@ def military():
 
 # ---------------------------------------------------------------------------------------------
 # Public traffic cameras (CCTV) in fire country: Caltrans (California, 12 districts) and WSDOT
-# (Washington). Catalog cached 30 min; frames are stills the agencies refresh about once a minute.
+# (Washington). Catalog cached 30 min. Stills refresh about once a minute; most Caltrans cameras also have a
+# live HLS video stream (wzmedia.dot.ca.gov, browser-playable), which the page plays directly.
 # Heading comes from each camera's listed direction (low confidence when it has none); the page lets
 # people calibrate heading, tilt, field of view, range and height.
 CALTRANS_CCTV = "https://cwwp2.dot.ca.gov/data/d{d}/cctv/cctvStatusD{d:02d}.json"
@@ -372,7 +373,10 @@ def _cctv_catalog():
         for row in json.loads(text).get("data") or []:
             c = row.get("cctv") or {}
             loc = c.get("location") or {}
-            url = ((c.get("imageData") or {}).get("static") or {}).get("currentImageURL") or ""
+            img = c.get("imageData") or {}
+            url = (img.get("static") or {}).get("currentImageURL") or ""
+            stream = img.get("streamingVideoURL") or ""
+            stream = stream if stream.startswith("https://wzmedia.dot.ca.gov/") and stream.endswith(".m3u8") else None
             if str(c.get("inService")).lower() != "true" or not url.startswith("https://cwwp2.dot.ca.gov/"):
                 continue
             try:
@@ -383,7 +387,7 @@ def _cctv_catalog():
             name = str(loc.get("locationName") or "").strip() or f"Caltrans D{d} camera"
             elev = loc.get("elevation")
             cams.append([f"ca{d}-{len(cams)}", name, round(lat, 5), round(lon, 5), hdg, "Caltrans", url, 1,
-                         float(elev) * 0.3048 if str(elev or "").replace(".", "", 1).isdigit() else None])
+                         float(elev) * 0.3048 if str(elev or "").replace(".", "", 1).isdigit() else None, stream])
     if texts[12]:
         for f in json.loads(texts[12].encode("latin-1", "replace").decode("windows-1252", "replace")).get("features") or []:
             a, g = f.get("attributes") or {}, f.get("geometry") or {}
@@ -393,10 +397,10 @@ def _cctv_catalog():
             lon = g["x"] / 6378137 * 180 / math.pi
             lat = (2 * math.atan(math.exp(g["y"] / 6378137)) - math.pi / 2) * 180 / math.pi
             cams.append([f"wa-{a.get('CameraID')}", str(a.get("CameraTitle") or "WSDOT camera").strip(), round(lat, 5), round(lon, 5),
-                         COMPASS.get(str(a.get("CompassDirection") or "").strip().lower()), "WSDOT", url, 0, None])
+                         COMPASS.get(str(a.get("CompassDirection") or "").strip().lower()), "WSDOT", url, 0, None, None])
     if cams:
         _cctv_cache.update(at=time.time(), body={"count": len(cams), "fetched": int(time.time()),
-            "fields": ["id", "name", "lat", "lon", "heading_deg", "provider", "image_url", "cors_ok", "elevation_m"], "cams": cams,
+            "fields": ["id", "name", "lat", "lon", "heading_deg", "provider", "image_url", "cors_ok", "elevation_m", "live_video_hls"], "cams": cams,
             "sources": "Caltrans CWWP2 (public), WSDOT Travel Center (public low-volume feed)"})
     return _cctv_cache["body"]
 

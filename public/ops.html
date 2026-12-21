@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>fifi · Live fire map</title>
   <meta name="description" content="Every active US wildfire with perimeters, satellite hotspots, live wind, 3D terrain, Red Flag Warnings, radar and a click-to-track fire-weather briefing. Your extracted ICS-204s show up in gold.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -76,6 +77,9 @@
     .lyr { display: flex; align-items: center; gap: 0.55rem; padding: 0.22rem 0; cursor: pointer; font-size: 0.82rem; }
     .lyr input { accent-color: var(--ember); }
     .lyr .sw { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+    .zl { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 5px; cursor: pointer;
+      background: transparent; color: var(--gold); border: 1px solid var(--border); }
+    .zl:hover { border-color: var(--gold); background: rgba(255,201,60,0.12); }
     .lyr .meta { margin-left: auto; font-family: var(--mono); font-size: 0.66rem; color: var(--dim); }
     .lyr kbd { font-family: var(--mono); font-size: 0.58rem; color: var(--dim); border: 1px solid var(--border); border-radius: 3px; padding: 0 0.25rem; }
     .field { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0.42rem 0.55rem; font-family: var(--sans); font-size: 0.8rem; }
@@ -264,7 +268,7 @@
       <label class="lyr"><input type="checkbox" data-layer="incidents" checked><span class="sw" style="background:var(--red)"></span>Incidents<span class="meta" id="m-inc">…</span></label>
       <label class="lyr"><input type="checkbox" data-layer="perimeters" checked><span class="sw" style="background:rgba(255,90,31,.45);border:1px solid var(--ember)"></span>Perimeters<span class="meta" id="m-per">…</span></label>
       <label class="lyr"><input type="checkbox" data-layer="hotspots" checked><span class="sw" style="background:linear-gradient(90deg,#c1121f,#ffc93c)"></span>VIIRS hotspots<span class="meta" id="m-hot">…</span></label>
-      <label class="lyr"><input type="checkbox" data-layer="mine" checked><span class="sw" style="background:transparent;border:2px solid var(--gold)"></span>Your ICS-204s<span class="meta" id="m-mine">0</span></label>
+      <label class="lyr"><input type="checkbox" data-layer="mine" checked><span class="sw" style="background:transparent;border:2px solid var(--gold)"></span>Your ICS-204s<span class="meta" id="m-mine">0</span><button type="button" class="zl" id="mine-zoom" title="Zoom to your ICS-204s" aria-label="Zoom the map to your ICS-204 incidents"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg></button></label>
       <label class="lyr"><input type="checkbox" data-layer="alerts" checked><span class="sw" style="background:rgba(255,59,48,.35);border:1px solid #ff3b30"></span>Red Flag &amp; Fire Wx<span class="meta" id="m-nws">…</span></label>
     </div>
     <div class="sec">
@@ -1003,6 +1007,19 @@
       if (m?.match) track(m.match); else toast('This incident is not in the national feed');
     });
     loadMine(); renderMine();
+    // Zoom to layer: fit the map to every incident you've extracted an ICS-204 for.
+    $('mine-zoom').addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      const pts = mine.filter(m => m.match).map(m => m.match.geometry.coordinates);
+      if (!pts.length) { toast(mine.length ? 'Your forms\' incidents aren\'t in the national feed right now' : 'No ICS-204s yet: extract one and it shows up here'); return; }
+      if (!state.layers.mine) setLayer('mine', true);
+      if (tracked) untrack();
+      if (pts.length === 1) map.flyTo({ center: pts[0], zoom: 9, pitch: 40, duration: 1800, essential: true });
+      else {
+        const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]));
+        map.fitBounds(b, { padding: { top: 90, bottom: 120, left: 320, right: 80 }, maxZoom: 9, duration: 1800 });
+      }
+    });
 
     // ================= tracking =================
     function perimeterFor(f) {

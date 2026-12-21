@@ -8,6 +8,7 @@
 
   const DECK = 'https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js';
   const SATJS = 'https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js';
+  const HLSJS = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
   const GOOGLE_3D = 'https://tile.googleapis.com/v1/3dtiles/root.json';
   const $ = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,7 +80,8 @@
     .x-cc-row button.on { background: rgba(57,255,136,0.22); border-color: #39ff88; color: #eafff0; }
     .x-cc select { width: 100%; font: inherit; font-size: 0.72rem; background: #04140a; color: #eafff0; border: 1px solid rgba(57,255,136,0.35); border-radius: 5px; padding: 0.3rem; }
     .x-cc-frame { position: relative; margin-top: 0.4rem; aspect-ratio: 16 / 9; background: #020804; border: 1px solid rgba(57,255,136,0.25); border-radius: 6px; overflow: hidden; }
-    .x-cc-frame img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.85) contrast(1.05); }
+    .x-cc-frame img, .x-cc-frame video { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.85) contrast(1.05); }
+    .x-cc-frame [hidden] { display: none; }
     .x-cc-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
     .x-cc-stat { position: absolute; left: 6px; bottom: 5px; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; background: rgba(0,0,0,0.6); padding: 0.1rem 0.4rem; border-radius: 4px; color: #39ff88; }
     .x-cc-stat.bad { color: var(--gold); }
@@ -134,7 +136,7 @@
         <label class="lyr"><input type="checkbox" id="x-quake"><span class="sw" style="background:transparent;border:1.5px solid #a58cff;border-radius:50%"></span>Earthquakes (24 h) <kbd>Q</kbd><span class="meta" id="x-quake-meta"></span></label>
         <label class="lyr"><input type="checkbox" id="x-traffic"><span class="sw" style="background:linear-gradient(90deg,#34d07a,#ffc93c,#ff3b30)"></span>Traffic / roads <kbd>K</kbd><span class="meta" id="x-traffic-meta"></span></label>
         <label class="lyr"><input type="checkbox" id="x-cctv"><span class="sw" style="background:#39ff88"></span>Traffic cameras (CCTV) <kbd>C</kbd><span class="meta" id="x-cctv-meta"></span></label>
-        <p class="x-note" id="x-traffic-note">Military: adsb.lol. Quakes: USGS. Cameras: Caltrans + WSDOT, projected onto the ground. Each refreshes once a minute.</p>
+        <p class="x-note" id="x-traffic-note">Military: adsb.lol. Quakes: USGS. Cameras: Caltrans + WSDOT, projected onto the ground; most California cameras play live video. Other feeds refresh once a minute.</p>
       </div>`);
     document.body.insertAdjacentHTML('beforeend', '<div class="x-vhud" id="x-vhud"></div><div class="x-reticle"></div><div class="g3d-credit" id="g3d-credit"></div>');
   }
@@ -687,7 +689,8 @@
   const cctv = (() => {
     const CAL_KEY = 'fifi-cctv-cal';
     let on = false, cams = [], list = [], cur = null, pose = null, popup = null, frameImg = null, frameAt = 0, hopTick = 0;
-    let coverage = true, projection = true, autohop = false, skips = 0;
+    let coverage = true, projection = true, autohop = false, live = true, skips = 0;
+    let hls = null, videoOn = false, videoLoop = 0, lut = null;
     const saved = () => { try { return JSON.parse(localStorage.getItem(CAL_KEY) || '{}'); } catch { return {}; } };
     // Starting pose guesses (same priors God's Eye View uses): a listed direction means a road-facing camera.
     function prior(c) {
@@ -722,43 +725,51 @@
     }
     // Drape: for every ground pixel, trace back through a pinhole camera to the frame pixel that saw it.
     // (A plain 4-corner image stretch would bend along its diagonal; this keeps straight road lines straight.)
-    function drape(c, p, img) {
-      const W = img.naturalWidth, H = img.naturalHeight, aspect = H / W;
-      const fp = footprint(c, p, aspect);
-      const xs = fp.quad.map(q => q[0]), ys = fp.quad.map(q => q[1]);
-      const [lon, lat] = camPos(c, p);
-      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-      const mx = 111320 * Math.cos(toRad(lat)), my = 110540;
-      const wM = (maxX - minX) * mx, hM = (maxY - minY) * my;
-      const S = 384, ow = Math.max(8, Math.round(wM >= hM ? S : S * wM / hM)), oh = Math.max(8, Math.round(hM >= wM ? S : S * hM / wM));
-      const src = document.createElement('canvas'); src.width = W; src.height = H;
-      const sx = src.getContext('2d', { willReadFrequently: true }); sx.drawImage(img, 0, 0);
-      const sd = sx.getImageData(0, 0, W, H).data;
-      const out = document.createElement('canvas'); out.width = ow; out.height = oh;
-      const ox = out.getContext('2d'), od = ox.createImageData(ow, oh);
-      const th = toRad(p.hdg), ph = toRad(p.pitch), tx = Math.tan(toRad(p.fov / 2)), ty = Math.tan(toRad(p.fov * aspect / 2));
-      const F = [Math.sin(th) * Math.cos(ph), Math.cos(th) * Math.cos(ph), Math.sin(ph)];
-      const R = [Math.cos(th), -Math.sin(th), 0];
-      const U = [-Math.sin(th) * Math.sin(ph), -Math.cos(th) * Math.sin(ph), Math.cos(ph)];
-      for (let j = 0; j < oh; j++) {
-        const north = (maxY - (j + 0.5) / oh * (maxY - minY) - lat) * my;
-        for (let i = 0; i < ow; i++) {
-          const east = (minX + (i + 0.5) / ow * (maxX - minX) - lon) * mx;
-          const dist = Math.hypot(east, north);
-          if (dist > p.range) continue;
-          const vx = east, vy = north, vz = -p.h;
-          const cz = vx * F[0] + vy * F[1] + vz * F[2];
-          if (cz <= 0.1) continue;
-          const u = 0.5 + (vx * R[0] + vy * R[1]) / (cz * 2 * tx);
-          const v = 0.5 - (vx * U[0] + vy * U[1] + vz * U[2]) / (cz * 2 * ty);
-          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-          const si = ((v * H | 0) * W + (u * W | 0)) * 4, oi = (j * ow + i) * 4;
-          od.data[oi] = sd[si]; od.data[oi + 1] = sd[si + 1]; od.data[oi + 2] = sd[si + 2];
-          od.data[oi + 3] = 235 * Math.min(1, (1 - dist / p.range) * 4);   // fade out at the range limit
+    // The pixel mapping only changes with the pose, so it is computed once and reused for every video frame.
+    function drape(c, p, el) {
+      const W = el.naturalWidth || el.videoWidth, H = el.naturalHeight || el.videoHeight, aspect = H / W;
+      const key = `${c.id}|${p.hdg}|${p.pitch}|${p.fov}|${p.range}|${p.h}|${p.n}|${p.e}|${W}x${H}`;
+      if (!lut || lut.key !== key) {
+        const fp = footprint(c, p, aspect);
+        const xs = fp.quad.map(q => q[0]), ys = fp.quad.map(q => q[1]);
+        const [lon, lat] = camPos(c, p);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+        const mx = 111320 * Math.cos(toRad(lat)), my = 110540;
+        const wM = (maxX - minX) * mx, hM = (maxY - minY) * my;
+        const S = 384, ow = Math.max(8, Math.round(wM >= hM ? S : S * wM / hM)), oh = Math.max(8, Math.round(hM >= wM ? S : S * hM / wM));
+        const th = toRad(p.hdg), ph = toRad(p.pitch), tx = Math.tan(toRad(p.fov / 2)), ty = Math.tan(toRad(p.fov * aspect / 2));
+        const F = [Math.sin(th) * Math.cos(ph), Math.cos(th) * Math.cos(ph), Math.sin(ph)];
+        const R = [Math.cos(th), -Math.sin(th), 0];
+        const U = [-Math.sin(th) * Math.sin(ph), -Math.cos(th) * Math.sin(ph), Math.cos(ph)];
+        const src = new Int32Array(ow * oh).fill(-1), alpha = new Uint8Array(ow * oh);
+        for (let j = 0; j < oh; j++) {
+          const north = (maxY - (j + 0.5) / oh * (maxY - minY) - lat) * my;
+          for (let i = 0; i < ow; i++) {
+            const east = (minX + (i + 0.5) / ow * (maxX - minX) - lon) * mx;
+            const dist = Math.hypot(east, north);
+            if (dist > p.range) continue;
+            const vx = east, vy = north, vz = -p.h;
+            const cz = vx * F[0] + vy * F[1] + vz * F[2];
+            if (cz <= 0.1) continue;
+            const u = 0.5 + (vx * R[0] + vy * R[1]) / (cz * 2 * tx);
+            const v = 0.5 - (vx * U[0] + vy * U[1] + vz * U[2]) / (cz * 2 * ty);
+            if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+            src[j * ow + i] = ((v * H | 0) * W + (u * W | 0)) * 4;
+            alpha[j * ow + i] = 235 * Math.min(1, (1 - dist / p.range) * 4);   // fade out at the range limit
+          }
         }
+        lut = { key, ow, oh, src, alpha, fp, coords: [[minX, maxY], [maxX, maxY], [maxX, minY], [minX, minY]],
+                sc: Object.assign(document.createElement('canvas'), { width: W, height: H }), out: Object.assign(document.createElement('canvas'), { width: ow, height: oh }) };
+      }
+      const sx = lut.sc.getContext('2d', { willReadFrequently: true }); sx.drawImage(el, 0, 0, W, H);
+      const sd = sx.getImageData(0, 0, W, H).data;
+      const ox = lut.out.getContext('2d'), od = ox.createImageData(lut.ow, lut.oh), o = od.data;
+      for (let k = 0, n = lut.src.length; k < n; k++) {
+        const si = lut.src[k]; if (si < 0) continue;
+        const oi = k * 4; o[oi] = sd[si]; o[oi + 1] = sd[si + 1]; o[oi + 2] = sd[si + 2]; o[oi + 3] = lut.alpha[k];
       }
       ox.putImageData(od, 0, 0);
-      return { canvas: out, coords: [[minX, maxY], [maxX, maxY], [maxX, minY], [minX, minY]], fp };
+      return { canvas: lut.out, coords: lut.coords, fp: lut.fp };
     }
 
     // ---- map layers
@@ -777,7 +788,7 @@
       map.on('mousemove', 'x-cctv', e => {
         const p = e.features[0].properties;
         popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pk">Traffic camera</div><div class="pt">${esc(p.name)}</div>
-          <div class="muted">${esc(p.p)} · ${p.hdg === '' || p.hdg == null ? 'direction not listed' : `faces ~${p.hdg}°`} · click to open</div>`).addTo(map);
+          <div class="muted">${esc(p.p)} · ${p.hdg === '' || p.hdg == null ? 'direction not listed' : `faces ~${p.hdg}°`}${p.live ? ' · live video' : ''} · click to open</div>`).addTo(map);
         map.getCanvas().style.cursor = 'pointer';
       });
       map.on('mouseleave', 'x-cctv', () => { popup.remove(); map.getCanvas().style.cursor = ''; });
@@ -786,7 +797,7 @@
     }
     function drawPoints() {
       map.getSource('x-cctv').setData(fc(cams.map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-        properties: { id: c.id, name: c.name, p: c.p, hdg: c.hdg ?? '', sel: c === cur } }))));
+        properties: { id: c.id, name: c.name, p: c.p, hdg: c.hdg ?? '', live: !!c.stream, sel: c === cur } }))));
       const feats = [];
       if (coverage) for (const c of list.slice(0, 40)) {
         const p = c === cur ? pose : (saved()[c.url] || prior(c));
@@ -816,9 +827,9 @@
         </div>
         <select id="x-cc-sel" aria-label="Camera"></select>
         <div class="x-cc-row">
-          <button type="button" data-t="coverage" class="on">Coverage</button><button type="button" data-t="projection" class="on">Projection</button><button type="button" data-t="autohop">Auto hop</button>
+          <button type="button" data-t="coverage" class="on">Coverage</button><button type="button" data-t="projection" class="on">Projection</button><button type="button" data-t="autohop">Auto hop</button><button type="button" data-t="live" class="on">Live video</button>
         </div>
-        <div class="x-cc-frame"><img id="x-cc-img" alt="Latest camera frame"><span class="x-cc-scan"></span><span class="x-cc-stat" id="x-cc-stat">Snapshot · …</span></div>
+        <div class="x-cc-frame"><img id="x-cc-img" alt="Latest camera frame"><video id="x-cc-vid" muted playsinline crossorigin="anonymous" hidden></video><span class="x-cc-scan"></span><span class="x-cc-stat" id="x-cc-stat">Snapshot · …</span></div>
         <details class="x-cc-cal"><summary>Calibration <span id="x-cc-guess"></span></summary>
           ${SLIDERS.map(([k, l, a, b, st, u]) => `<div class="x-cc-sl"><label for="x-cc-${k}">${l}</label><input type="range" id="x-cc-${k}" data-k="${k}" min="${a}" max="${b}" step="${st}"><b id="x-cc-${k}-v"></b><i>${u}</i></div>`).join('')}
           <div class="x-cc-row"><button type="button" data-a="save">Save cal</button><button type="button" data-a="reset">Reset cal</button></div>
@@ -837,8 +848,9 @@
         else if (a === 'save') { const s = saved(); s[cur.url] = { ...pose, guess: false }; localStorage.setItem(CAL_KEY, JSON.stringify(s)); ops.toast?.('Calibration saved for this camera'); updateUi(); }
         else if (a === 'reset') { const s = saved(); delete s[cur.url]; localStorage.setItem(CAL_KEY, JSON.stringify(s)); pose = prior(cur); updateUi(); drawPoints(); render(); }
         else if (t) {
-          if (t === 'coverage') coverage = !coverage; else if (t === 'projection') projection = !projection; else autohop = !autohop;
-          b.classList.toggle('on', t === 'coverage' ? coverage : t === 'projection' ? projection : autohop);
+          if (t === 'coverage') coverage = !coverage; else if (t === 'projection') projection = !projection; else if (t === 'live') live = !live; else autohop = !autohop;
+          b.classList.toggle('on', t === 'coverage' ? coverage : t === 'projection' ? projection : t === 'live' ? live : autohop);
+          if (t === 'live') { if (live) startVideo(cur); else { stopVideo(); loadFrame(); } }
           for (const id of ['x-cctv-cov', 'x-cctv-cov-line']) map.setLayoutProperty(id, 'visibility', on && coverage ? 'visible' : 'none');
           drawPoints(); render();
         }
@@ -852,7 +864,7 @@
     function updateUi() {
       for (const [k] of SLIDERS) { $(`x-cc-${k}`).value = pose[k]; $(`x-cc-${k}-v`).textContent = pose[k]; }
       $('x-cc-guess').textContent = saved()[cur.url] ? '· saved' : pose.guess ? '· direction not listed, set heading' : '· starting guess';
-      $('x-cc-foot').textContent = `${cur.p} · HDG ${Math.round(pose.hdg)}° · FOV ${pose.fov}° · RANGE ${pose.range}m${projection ? ' · DRAPE' : ''}`;
+      $('x-cc-foot').textContent = `${cur.p} · HDG ${Math.round(pose.hdg)}° · FOV ${pose.fov}° · RANGE ${pose.range}m${projection ? ' · DRAPE' : ''}${videoOn ? ' · LIVE' : ''}`;
     }
     function focus() {
       if (!cur) return;
@@ -864,7 +876,8 @@
       if (!keepSkips) skips = 0;
       cur = c; pose = { ...prior(c), ...(saved()[c.url] || {}) };
       relist(); updateUi(); drawPoints();
-      frameImg = null; loadFrame();
+      frameImg = null; lut = null; stopVideo();
+      if (!(live && c.stream && startVideo(c))) loadFrame();
       if (fly) focus();
     }
 
@@ -898,6 +911,34 @@
       img.onerror = () => { if (c !== cur) return; $('x-cc-stat').textContent = 'Snapshot · camera offline'; $('x-cc-stat').classList.add('bad'); clearDrape(); };
       img.src = url;
     }
+    // ---- live video (Caltrans HLS streams). The ground projection re-drapes from the video once a second.
+    function stopVideo() {
+      clearInterval(videoLoop); videoLoop = 0; videoOn = false;
+      if (hls) { hls.destroy(); hls = null; }
+      const v = $('x-cc-vid'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.hidden = true; }
+      const im = $('x-cc-img'); if (im) im.hidden = false;
+    }
+    function startVideo(c) {
+      if (!c?.stream || !live || !on) return false;
+      const v = $('x-cc-vid'); v.crossOrigin = 'anonymous';   // lets the projection read video pixels (streams allow any site)
+      $('x-cc-stat').textContent = 'Live · connecting…'; $('x-cc-stat').classList.remove('bad');
+      const fail = () => { if (c !== cur) return; stopVideo(); $('x-cc-stat').textContent = 'Live video unavailable · snapshot'; loadFrame(); };
+      v.onplaying = () => {
+        if (c !== cur) return;
+        videoOn = true; v.hidden = false; $('x-cc-img').hidden = true; frameImg = v;
+        $('x-cc-stat').textContent = '● Live · video'; updateUi(); render();
+        clearInterval(videoLoop); videoLoop = setInterval(() => { if (videoOn && c === cur && !v.paused) render(); }, 1000);
+      };
+      v.onerror = fail;
+      if (v.canPlayType('application/vnd.apple.mpegurl')) { v.src = c.stream; v.play().catch(fail); }   // Safari plays HLS natively
+      else loadScript(HLSJS).then(() => {
+        if (c !== cur || !window.Hls?.isSupported()) return fail();
+        hls = new Hls({ lowLatencyMode: true, maxBufferLength: 6 });
+        hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
+        hls.loadSource(c.stream); hls.attachMedia(v); v.play().catch(() => {});
+      }).catch(fail);
+      return true;
+    }
     function clearDrape() {
       if (map.getLayer('x-cctv-drape')) map.removeLayer('x-cctv-drape');
       if (map.getSource('x-cctv-drape')) map.removeSource('x-cctv-drape');
@@ -906,7 +947,7 @@
     function render() {
       if (!on || !cur || !frameImg || !projection) { clearDrape(); return; }
       let d;
-      try { d = drape(cur, pose, frameImg); } catch { clearDrape(); $('x-cc-stat').textContent = 'Snapshot · OK (projection blocked)'; return; }
+      try { d = drape(cur, pose, frameImg); } catch (err) { console.warn('cctv drape', err?.message); clearDrape(); $('x-cc-stat').textContent = `${videoOn ? 'Live' : 'Snapshot'} · OK (projection blocked)`; return; }
       const url = d.canvas.toDataURL('image/png');
       const src = map.getSource('x-cctv-drape');
       if (src) src.updateImage({ url, coordinates: d.coords });
@@ -928,27 +969,27 @@
     function tick() {
       if (!on) return;
       if (autohop && list.length) { const i = list.indexOf(cur); select(list[(i + 1) % list.length], true); return; }
-      loadFrame();
+      if (!videoOn) loadFrame();
     }
 
     async function set(v) {
       on = v; $('x-cctv').checked = v; $('x-cc').hidden = !v;
       for (const id of ['x-cctv']) map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none');
       for (const id of ['x-cctv-cov', 'x-cctv-cov-line']) map.setLayoutProperty(id, 'visibility', v && coverage ? 'visible' : 'none');
-      if (!v) { minute.off(tick); clearDrape(); popup?.remove(); $('x-cctv-meta').textContent = ''; return; }
+      if (!v) { minute.off(tick); stopVideo(); clearDrape(); popup?.remove(); $('x-cctv-meta').textContent = ''; return; }
       minute.on(tick);
       if (!cams.length) {
         $('x-cctv-meta').textContent = 'loading…';
         try {
           const d = await fetch('/api/cctv', { signal: AbortSignal.timeout(60000) }).then(r => r.ok ? r.json() : Promise.reject());
-          cams = d.cams.map(r => ({ id: r[0], name: r[1], lat: r[2], lon: r[3], hdg: r[4], p: r[5], url: r[6], cors: !!r[7], elev: r[8] }));
+          cams = d.cams.map(r => ({ id: r[0], name: r[1], lat: r[2], lon: r[3], hdg: r[4], p: r[5], url: r[6], cors: !!r[7], elev: r[8], stream: r[9] || null }));
         } catch { $('x-cctv-meta').textContent = 'unavailable'; $('x-cc-stat').textContent = 'Camera list unavailable'; return; }
       }
       $('x-cctv-meta').textContent = cams.length.toLocaleString();
       $('x-cc-count').textContent = `${cams.length.toLocaleString()} cams · CA + WA`;
       relist();
       if (!on) return;
-      if (!cur) { skips = 8; select(list[0], false, true); } else { drawPoints(); loadFrame(); }
+      if (!cur) { skips = 8; select(list[0], false, true); } else { drawPoints(); if (!(live && cur.stream && startVideo(cur))) loadFrame(); }
     }
     return { setup, set, buildPanel, get on() { return on; }, refresh: () => { if (on) { relist(); drawPoints(); } } };
   })();
