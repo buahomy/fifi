@@ -348,14 +348,19 @@ def military():
 
 
 # ---------------------------------------------------------------------------------------------
-# Public traffic cameras (CCTV) in fire country: Caltrans (California, 12 districts) and WSDOT
-# (Washington). Catalog cached 30 min. Stills refresh about once a minute; most Caltrans cameras also have a
+# Public traffic cameras (CCTV): Caltrans (California, 12 districts), WSDOT (Washington), ODOT TripCheck
+# (Oregon), NYC DOT (New York City) and IDOT Gateway (Illinois, including the Chicago expressways). Catalog cached 30 min. Stills refresh about once a minute; most Caltrans cameras also have a
 # live HLS video stream (wzmedia.dot.ca.gov, browser-playable), which the page plays directly.
 # Heading comes from each camera's listed direction (low confidence when it has none); the page lets
 # people calibrate heading, tilt, field of view, range and height.
 CALTRANS_CCTV = "https://cwwp2.dot.ca.gov/data/d{d}/cctv/cctvStatusD{d:02d}.json"
 WSDOT_CCTV = "https://data.wsdot.wa.gov/travelcenter/Cameras.json"
-FRAME_HOSTS = {"cwwp2.dot.ca.gov", "images.wsdot.wa.gov"}   # the only hosts the frame relay will fetch
+ODOT_CCTV = "https://tripcheck.com/Scripts/map/data/cctvinventory.js"          # TripCheck's public camera list
+NYCDOT_CCTV = "https://webcams.nyctmc.org/api/cameras"                           # NYC DOT public webcams
+IDOT_CCTV = ("https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/TrafficCamerasTM_Public/FeatureServer/0/query"
+             "?where=1%3D1&outFields=OBJECTID,CameraLocation,CameraDirection,SnapShot,TooOld,x,y&returnGeometry=false"
+             "&orderByFields=OBJECTID&resultRecordCount=1000&resultOffset={off}&f=json")   # IDOT open data (Gateway)
+FRAME_HOSTS = {"cwwp2.dot.ca.gov", "images.wsdot.wa.gov", "tripcheck.com", "webcams.nyctmc.org", "cctv.travelmidwest.com", "www.lakecountypassage.com"}   # the only hosts the frame relay will fetch
 COMPASS = {"north": 0, "northbound": 0, "n": 0, "east": 90, "eastbound": 90, "e": 90, "south": 180, "southbound": 180, "s": 180,
            "west": 270, "westbound": 270, "w": 270}
 _cctv_cache = {"at": 0.0, "body": None}
@@ -364,7 +369,8 @@ _cctv_cache = {"at": 0.0, "body": None}
 def _cctv_catalog():
     if _cctv_cache["body"] is not None and time.time() - _cctv_cache["at"] < 1800:
         return _cctv_cache["body"]
-    urls = [CALTRANS_CCTV.format(d=d) for d in range(1, 13)] + [WSDOT_CCTV]
+    urls = ([CALTRANS_CCTV.format(d=d) for d in range(1, 13)] + [WSDOT_CCTV, ODOT_CCTV, NYCDOT_CCTV]
+            + [IDOT_CCTV.format(off=o) for o in range(0, 5000, 1000)])
     with ThreadPoolExecutor(max_workers=8) as pool:
         texts = list(pool.map(lambda u: _download(u, timeout=30), urls))
     cams = []
@@ -399,10 +405,45 @@ def _cctv_catalog():
             lat = (2 * math.atan(math.exp(g["y"] / 6378137)) - math.pi / 2) * 180 / math.pi
             cams.append([f"wa-{a.get('CameraID')}", str(a.get("CameraTitle") or "WSDOT camera").strip(), round(lat, 5), round(lon, 5),
                          COMPASS.get(str(a.get("CompassDirection") or "").strip().lower()), "WSDOT", url, 0, None, None])
+    if texts[13]:   # Oregon
+        try:
+            for f in json.loads(texts[13]).get("features") or []:
+                a = f.get("attributes") or {}
+                fn = str(a.get("filename") or "")
+                if not fn.lower().endswith(".jpg") or "/" in fn or a.get("latitude") is None:
+                    continue
+                cams.append([f"or-{a.get('cameraId')}-{a.get('publishedImageId')}", str(a.get("title") or "ODOT camera").strip(),
+                             round(float(a["latitude"]), 5), round(float(a["longitude"]), 5), None, "ODOT",
+                             "https://tripcheck.com/RoadCams/cams/" + urllib.parse.quote(fn), 0, None, None])
+        except (ValueError, TypeError):
+            pass
+    if texts[14]:   # New York City
+        try:
+            for c in json.loads(texts[14]):
+                url = str(c.get("imageUrl") or "")
+                if str(c.get("isOnline")).lower() != "true" or not url.startswith("https://webcams.nyctmc.org/api/cameras/") or c.get("latitude") is None:
+                    continue
+                cams.append([f"ny-{c.get('id')}", str(c.get("name") or "NYC DOT camera").strip(), round(float(c["latitude"]), 5),
+                             round(float(c["longitude"]), 5), None, "NYC DOT", url, 0, None, None])
+        except (ValueError, TypeError):
+            pass
+    for text in texts[15:]:   # Illinois, in pages of 1,000
+        if not text:
+            continue
+        try:
+            for f in json.loads(text).get("features") or []:
+                a = f.get("attributes") or {}
+                url = str(a.get("SnapShot") or "")
+                if str(a.get("TooOld")).lower() == "true" or not url.startswith(("https://cctv.travelmidwest.com/snapshots/", "https://www.lakecountypassage.com/snapshots/")) or a.get("y") is None:
+                    continue
+                cams.append([f"il-{a.get('OBJECTID')}", str(a.get("CameraLocation") or "IDOT camera").strip(), round(float(a["y"]), 5),
+                             round(float(a["x"]), 5), COMPASS.get(str(a.get("CameraDirection") or "").strip().lower()), "IDOT", url, 0, None, None])
+        except (ValueError, TypeError):
+            pass
     if cams:
         _cctv_cache.update(at=time.time(), body={"count": len(cams), "fetched": int(time.time()),
             "fields": ["id", "name", "lat", "lon", "heading_deg", "provider", "image_url", "cors_ok", "elevation_m", "live_video_hls"], "cams": cams,
-            "sources": "Caltrans CWWP2 (public), WSDOT Travel Center (public low-volume feed)"})
+            "sources": "Caltrans CWWP2, WSDOT Travel Center, ODOT TripCheck, NYC DOT webcams, IDOT Gateway (all public)"})
     return _cctv_cache["body"]
 
 
@@ -420,11 +461,14 @@ def cctv():
 def cctv_frame():
     url = request.args.get("u", "")
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in FRAME_HOSTS or not parsed.path.lower().endswith((".jpg", ".jpeg")):
-        return jsonify({"error": "Only Caltrans and WSDOT camera images can be relayed."}), 400
+    nyc_image = parsed.hostname == "webcams.nyctmc.org" and parsed.path.startswith("/api/cameras/") and parsed.path.endswith("/image")
+    if parsed.scheme != "https" or parsed.hostname not in FRAME_HOSTS or not (parsed.path.lower().endswith((".jpg", ".jpeg")) or nyc_image):
+        return jsonify({"error": "Only public DOT camera images can be relayed."}), 400
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "fifi-wildfire-map"})
         with urllib.request.urlopen(req, timeout=10, context=_SSL) as r:
+            if not r.headers.get_content_type().startswith("image/"):
+                return jsonify({"error": "Camera image unavailable."}), 502
             data = r.read(3 * 1024 * 1024)
     except Exception:
         return jsonify({"error": "Camera image unavailable."}), 502
