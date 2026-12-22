@@ -13,7 +13,7 @@
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anta&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #0b0806;
@@ -226,78 +226,129 @@
       .nav-links { display: none; }
       .nav .wrap { justify-content: space-between; }
     }
+
+    /* ================= SOLAR HERO (preview) ================= */
+    :root { --display: "Anta", var(--sans); }
+    h2 { font-family: var(--display); font-weight: 400; letter-spacing: 0.01em; }
+    .sun-hero { --p: min(100vw / 894, 100svh / 541); position: relative; height: 100svh; min-height: 520px; background: #000; overflow: hidden; font-family: var(--display); font-weight: 400; color: #fff; isolation: isolate; }
+    .sun-hero .floor { position: absolute; inset: auto 0 0 0; height: 46%; z-index: -2;
+      background: linear-gradient(to top, rgb(255,150,40) 0%, rgb(150,45,8) 14%, rgb(46,10,2) 38%, #000 100%); opacity: .55; }
+    .sun-hero .glow { position: absolute; left: 50%; bottom: 0; width: calc(906 * var(--p)); height: calc(515 * var(--p)); transform: translateX(-50%); z-index: -1; pointer-events: none; }
+    .sun-hero .glow img, .sun-hero .glow video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+    .sun-hero .glow video { opacity: 0; transition: opacity .8s ease; }
+    .sun-hero .glow video.ready { opacity: 1; }
+    .sh-nav { position: absolute; top: 0; left: 0; right: 0; height: calc(52 * var(--p)); display: flex; align-items: center; padding: 0 calc(28 * var(--p)); z-index: 3; }
+    .sh-logo { display: flex; align-items: center; gap: calc(8 * var(--p)); color: #fff; text-decoration: none; font-size: calc(23.8 * var(--p)); }
+    .sh-logo .mark { width: calc(28 * var(--p)); height: calc(28 * var(--p)); border-radius: 50%; background: #000; display: grid; place-items: center; }
+    .sh-logo .fi { color: #ff7a1a; }
+    .sh-logo .mark img { width: 78%; height: 78%; }
+    .sh-links { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: calc(22 * var(--p)); font-size: calc(10.7 * var(--p)); }
+    .sh-links a, .sh-login { color: rgba(255,255,255,.86); text-decoration: none; transition: color .2s; }
+    .sh-links a:hover, .sh-login:hover { color: #fff; }
+    .sh-login { margin-left: auto; display: flex; align-items: center; gap: calc(6 * var(--p)); font-size: calc(10.7 * var(--p)); }
+    .sh-login svg { width: calc(13 * var(--p)); height: calc(13 * var(--p)); }
+    .sh-burger { display: none; }
+    .sh-menu { display: none; }
+    .sh-content { position: absolute; left: 0; right: 0; top: calc(118 * var(--p)); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; z-index: 2; }
+    .sh-badge { display: inline-flex; align-items: center; gap: calc(7 * var(--p)); padding: calc(4 * var(--p)) calc(10 * var(--p)) calc(4 * var(--p)) calc(4 * var(--p)); border-radius: 999px; background: rgba(220,110,40,.16); border: 1px solid rgba(255,160,90,.22); backdrop-filter: blur(8px); font-size: calc(9.6 * var(--p)); }
+    .sh-badge .new { background: #fff; color: #030103; border-radius: 999px; padding: calc(2 * var(--p)) calc(8 * var(--p)); }
+    .sh-badge svg { width: calc(12 * var(--p)); height: calc(12 * var(--p)); color: #FAD53E; }
+    .sh-title { margin-top: calc(16 * var(--p)); font-size: calc(38 * var(--p)); line-height: calc(47 * var(--p)); font-weight: 400; letter-spacing: -.005em; }
+    .sh-title .ln { display: block; overflow: hidden; }
+    .sh-title .ln > span { display: inline-block; }
+    .sh-sub { margin-top: calc(12 * var(--p)); font-size: calc(10.7 * var(--p)); line-height: 1.55; color: rgba(255,255,255,.78); max-width: calc(520 * var(--p)); }
+    .sh-cta { margin-top: calc(22 * var(--p)); display: flex; gap: calc(10 * var(--p)); flex-wrap: wrap; justify-content: center; }
+    .sh-btn { display: inline-flex; align-items: center; gap: calc(7 * var(--p)); height: calc(34 * var(--p)); padding: 0 calc(18 * var(--p)); border-radius: 999px; font-size: calc(10.7 * var(--p)); text-decoration: none; transition: box-shadow .25s, background .25s, transform .25s; }
+    .sh-btn svg { width: calc(12 * var(--p)); height: calc(12 * var(--p)); }
+    .sh-btn.solid { background: #fff; color: #030103; }
+    .sh-btn.solid:hover { box-shadow: 0 0 calc(26 * var(--p)) rgba(255,140,50,.75), 0 0 calc(6 * var(--p)) rgba(255,190,120,.9); }
+    .sh-btn.glass { background: rgba(255,150,70,.2); color: #fff; border: 1px solid rgba(255,170,100,.28); backdrop-filter: blur(8px); }
+    .sh-btn.glass:hover { background: rgba(255,150,70,.36); }
+    .sh-btn:focus-visible { outline: 2px solid #FAD53E; outline-offset: 3px; }
+    .live-strip { padding: 40px 0 56px; border-top: 0; }
+    .live-strip .readouts { margin-top: 0.9rem; }
+    @media (max-width: 760px) {
+      .sun-hero { height: auto; min-height: 100svh; }
+      .sh-nav { height: 64px; padding: 0 16px; }
+      .sh-logo { font-size: 22px; gap: 8px; } .sh-logo .mark { width: 30px; height: 30px; }
+      .sh-links, .sh-login { display: none; }
+      .sh-burger { display: grid; place-items: center; margin-left: auto; width: 42px; height: 42px; border-radius: 50%; background: rgba(255,150,70,.18); border: 1px solid rgba(255,170,100,.3); color: #fff; backdrop-filter: blur(8px); cursor: pointer; }
+      .sh-menu { position: absolute; top: 70px; left: 16px; right: 16px; z-index: 4; flex-direction: column; padding: 10px; border-radius: 16px; background: rgba(28,10,4,.82); border: 1px solid rgba(255,150,70,.25); backdrop-filter: blur(14px); }
+      .sh-menu.open { display: flex; }
+      .sh-menu a { color: #fff; text-decoration: none; padding: 12px 14px; border-radius: 10px; font-size: 16px; }
+      .sh-menu a:hover { background: rgba(255,150,70,.15); }
+      .sh-content { position: relative; top: auto; padding: 108px 16px 46vw; }
+      .sh-badge { font-size: 12.5px; gap: 8px; padding: 4px 12px 4px 4px; } .sh-badge .new { padding: 2px 9px; } .sh-badge svg { width: 15px; height: 15px; }
+      .sh-title { margin-top: 18px; font-size: clamp(30px, 8.6vw, 44px); line-height: 1.22; text-wrap: balance; }
+      .sh-title .ln { display: inline; } .sh-title .ln + .ln::before { content: ' '; }
+      .sh-sub { margin-top: 14px; font-size: clamp(14px, 3.9vw, 16px); max-width: 34em; }
+      .sh-cta { margin-top: 24px; flex-direction: column; width: 100%; max-width: 320px; gap: 10px; }
+      .sh-btn { height: 46px; font-size: 15px; justify-content: center; gap: 8px; padding: 0 20px; } .sh-btn svg { width: 16px; height: 16px; }
+      .sun-hero .glow { width: 190vw; height: calc(190vw * 515 / 906); }
+    }
+    @media (prefers-reduced-motion: reduce) { .sun-hero .glow video { display: none; } }
   </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="wrap">
-      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="20" height="20" style="width:1.15em;height:1.15em;vertical-align:-0.2em"> <b>fifi</b> <span>// fire incident form intelligence</span></a>
-      <nav class="nav-links">
-        <a href="#map-section">Live map</a>
-        <a href="/today">Today</a>
-        <a href="#how">How it works</a>
-        <a href="#iap">IAP</a>
-        <a href="#security">Security</a>
-        <a href="#transparency">Transparency</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://github.com/buahomy/fifi" target="_blank" rel="noopener">GitHub</a>
-      </nav>
-      <a class="btn btn-fire" href="/extract">Extract forms →</a>
-    </div>
-  </header>
-
   <main>
     <!-- ================= HERO ================= -->
-    <div class="hero">
-      <div class="wrap">
-        <div class="kicker">ICS-204 → structured data <i>//</i> live wildfire picture</div>
-        <h1>From the clipboard to the <em>common operating picture</em>.</h1>
-        <p class="lede">
-          Snap a photo of an ICS-204 Assignment List, even a handwritten one. fifi reads every division, resource and radio channel,
-          flags understaffed crews, exports a clean CSV, and places your incident on a live map of US wildfires, perimeters and satellite heat detections.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-fire" href="/extract">Extract ICS-204 forms</a>
-          <a class="btn btn-ghost" href="/ops">Open the live fire map</a>
-          <a class="btn btn-ghost" href="/today">☀️ What do I need today?</a>
+    <div class="sun-hero" id="top">
+      <div class="floor" aria-hidden="true"></div>
+      <div class="glow" aria-hidden="true">
+        <img src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/7e2a7695-c32b-4179-9c90-cae865819272.jpg" alt="" width="1663" height="940" fetchpriority="high">
+        <video id="sh-video" src="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/6ad9485f-ab40-444b-bd3c-40dcb9bd0e2f.mp4" muted playsinline loop preload="auto"></video>
+      </div>
+      <header class="sh-nav">
+        <a class="sh-logo" href="/" data-in><span class="mark"><img src="/favicon.svg" alt=""></span><span><span class="fi">fi</span>fi</span></a>
+        <nav class="sh-links" aria-label="Main">
+          <a href="/ops" data-in>Live map</a><a href="/extract" data-in>Extract</a><a href="/today" data-in>Today</a><a href="#how" data-in>How it works</a><a href="#faq" data-in>FAQ</a>
+        </nav>
+        <a class="sh-login" href="https://github.com/buahomy/fifi" target="_blank" rel="noopener" data-in><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>GitHub</a>
+        <button class="sh-burger" id="sh-burger" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sh-menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </header>
+      <nav class="sh-menu" id="sh-menu" aria-label="Menu">
+        <a href="/ops">Live map</a><a href="/extract">Extract forms</a><a href="/today">Today</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="https://github.com/buahomy/fifi" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="sh-content">
+        <div class="sh-badge" id="sh-badge"><span class="new">New</span>Photoreal 3D · 11,000 live road cameras<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></g></svg></div>
+        <h1 class="sh-title"><span class="ln"><span>From the clipboard to the</span></span><span class="ln"><span>common operating picture</span></span></h1>
+        <p class="sh-sub" id="sh-sub">Turn handwritten ICS-204 forms into clean data, and see every US wildfire, its weather and the sky above it on one live map. Free for anyone.</p>
+        <div class="sh-cta">
+          <a class="sh-btn solid" href="/ops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Z"/><path d="M9 3v15M15 6v15"/></svg>View live map</a>
+          <a class="sh-btn glass" href="/extract"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M9 14h6M9 18h4"/></svg>Extract forms</a>
+          <a class="sh-btn glass" href="/today"><svg viewBox="0 0 24 24" fill="currentColor" style="color:#FAD53E" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/></g></svg>Today's weather</a>
         </div>
+      </div>
+    </div>
 
+    <!-- ================= LIVE RIGHT NOW ================= -->
+    <section class="live-strip">
+      <div class="wrap">
+        <div class="sec-label">Live right now <i>//</i> <span id="r-utc">--:--:--</span> UTC</div>
         <div class="readouts" aria-live="polite">
-          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Wildfires in NIFC's 'current incidents' feed that aren't reported 100% contained, including ones with no containment listed. This counts open incidents, not fires actively burning, so it is higher than NIFC's official daily count of large fires. Opens the source data."><div class="v hot" id="r-active">—</div><div class="l">Open wildfire incidents</div><div class="s">NIFC feed · not yet 100% contained ↗</div></a>
-          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Total reported size of those open wildfire incidents. Opens the source data."><div class="v" id="r-acres">—</div><div class="l">Acres in open incidents</div><div class="s">reported size, NIFC ↗</div></a>
-          <a class="readout" href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener" title="Heat spots seen by the VIIRS sensor on the NOAA-20 and NOAA-21 satellites in the last 24 hours, over the US, Alaska and Canada. Opens NASA's FIRMS fire map."><div class="v hot" id="r-hot">—</div><div class="l">Satellite heat detections</div><div class="s">VIIRS · last 24 h · NASA ↗</div></a>
-          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Personnel reported on those open wildfire incidents. Many small incidents report none. Opens the source data."><div class="v" id="r-pers">—</div><div class="l">Personnel reported</div><div class="s">on open incidents, NIFC ↗</div></a>
-          <div class="readout"><div class="v" id="r-utc">--:--:--</div><div class="l">UTC now · data as of</div><div class="s" id="r-updated">loading live feeds…</div></div>
+          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Wildfires in NIFC's current incidents feed that aren't reported 100% contained. Opens the source data."><div class="v hot" id="r-active">—</div><div class="l">Open wildfire incidents</div><div class="s">NIFC feed · not yet 100% contained ↗</div></a>
+          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Total reported size of those open wildfire incidents."><div class="v" id="r-acres">—</div><div class="l">Acres in open incidents</div><div class="s">reported size, NIFC ↗</div></a>
+          <a class="readout" href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener" title="VIIRS heat detections in the last 24 hours, US, Alaska and Canada."><div class="v hot" id="r-hot">—</div><div class="l">Satellite heat detections</div><div class="s">VIIRS · last 24 h · NASA ↗</div></a>
+          <a class="readout" href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener" title="Personnel reported on those open wildfire incidents."><div class="v" id="r-pers">—</div><div class="l">Personnel reported</div><div class="s">on open incidents, NIFC ↗</div></a>
+          <div class="readout"><div class="v" style="font-size:0.92rem;line-height:1.5;font-weight:400" id="r-updated">loading…</div><div class="l">Data as of</div><div class="s">refreshes on each visit</div></div>
         </div>
         <div class="chips">
           <span class="chip live">Incidents · NIFC WFIGS</span>
           <span class="chip live">Perimeters</span>
           <span class="chip live">Hotspots · NASA FIRMS</span>
-          <span class="chip">Satellite imagery</span>
+          <span class="chip">Aircraft + satellites</span>
+          <span class="chip">Road cameras</span>
+          <span class="chip">Photoreal 3D</span>
           <span class="chip">Your ICS-204s</span>
         </div>
-      </div>
-    </div>
-
-    <!-- ================= 01 LIVE MAP ================= -->
-    <section id="map-section">
-      <div class="wrap">
-        <div class="sec-label">01 <i>//</i> Live fire picture</div>
-        <h2>Every open US wildfire incident, its perimeter, and what the satellites saw in the last 24 hours.</h2>
-        <p class="sec-lede">Live wind drifts across the map. Hover over any fire for its size, containment and staffing (click it to open its full briefing), then open the full map for filters, a 3D downwind briefing, fire weather, smoke and a 24-hour satellite replay. Forms you extract on this device are ringed in gold.</p>
-
-        <div class="map-frame">
-          <iframe src="/ops?embed" title="Live US wildfire map" allow="clipboard-write"></iframe>
-        </div>
-        <p class="source-line"><a href="/ops">Open the full map →</a> filters, your ICS-204s, live wind, 3D terrain, Red Flag Warnings, radar, a 24-hour satellite replay and a click-to-track fire-weather briefing for any fire.</p>
-        <p class="source-line" id="source-line">Sources: NIFC WFIGS current incidents &amp; perimeters · NASA FIRMS VIIRS (NOAA-20, NOAA-21) · Open-Meteo wind</p>
+        <p class="source-line" id="source-line" style="margin-top:1rem">Sources: NIFC WFIGS current incidents &amp; perimeters · NASA FIRMS VIIRS (NOAA-20, NOAA-21)</p>
       </div>
     </section>
 
-    <!-- ================= 02 WHAT IT DOES ================= -->
+    <!-- ================= 01 WHAT IT DOES ================= -->
     <section id="what">
       <div class="wrap">
-        <div class="sec-label">02 <i>//</i> What it does</div>
+        <div class="sec-label">01 <i>//</i> What it does</div>
         <h2>The 204 is already on the clipboard. fifi turns it into data you can sort, share and map.</h2>
         <div class="grid-f">
           <div class="feat"><div class="k">Read</div><h3>Handwriting included</h3><p>Photos, scans or PDFs. Crossed-out names, red-ink swaps and margin notes are read, not skipped.</p></div>
@@ -317,7 +368,7 @@
     <!-- ================= 03 HOW ================= -->
     <section id="how">
       <div class="wrap">
-        <div class="sec-label">03 <i>//</i> How it works</div>
+        <div class="sec-label">02 <i>//</i> How it works</div>
         <h2>Five steps from a phone photo to a row in your spreadsheet.</h2>
         <div class="pipe">
           <div class="step"><h3>Capture</h3><p>Photo, scan, or a whole IAP PDF. fifi picks out the ICS-204 pages and resizes images in your browser.</p></div>
@@ -345,7 +396,7 @@
     <!-- ================= 04 IAP ================= -->
     <section id="iap">
       <div class="wrap">
-        <div class="sec-label">04 <i>//</i> Inside the IAP</div>
+        <div class="sec-label">03 <i>//</i> Inside the IAP</div>
         <h2>The ICS-204 is where the Incident Action Plan meets the fireline.</h2>
         <div class="iap">
           <div>
@@ -371,7 +422,7 @@
     <!-- ================= 05 SECURITY ================= -->
     <section id="security">
       <div class="wrap">
-        <div class="sec-label">05 <i>//</i> Security &amp; privacy</div>
+        <div class="sec-label">04 <i>//</i> Security &amp; privacy</div>
         <h2>Your key and your forms pass through. Nothing stays.</h2>
         <p class="sec-lede">IAPs and ICS-204s can hold names, phone numbers and locations. fifi has no database and no file storage, so there is nowhere for them to be kept.</p>
 
@@ -403,7 +454,7 @@
     <!-- ================= 06 TRANSPARENCY ================= -->
     <section id="transparency">
       <div class="wrap">
-        <div class="sec-label">06 <i>//</i> Transparency</div>
+        <div class="sec-label">05 <i>//</i> Transparency</div>
         <h2>Which AI reads your form, how often it's called, and what it costs.</h2>
         <p class="sec-lede">Measured on four real ICS-204 photos (5 to 23 rows each). Costs are <b>per ICS-204 page</b>: a multi-page PDF costs that for each ICS-204 page fifi sends, and other pages cost nothing. Prices are Google's published paid-tier rates, read 12 Nov 2026. The extractor shows the same numbers live for every form you process.</p>
 
@@ -459,7 +510,7 @@
     <!-- ================= 07 FAQ ================= -->
     <section id="faq">
       <div class="wrap">
-        <div class="sec-label">07 <i>//</i> FAQ</div>
+        <div class="sec-label">06 <i>//</i> FAQ</div>
         <h2>Questions</h2>
         <div class="faq">
           <details><summary>Is fifi free?</summary><p>Yes. The site is free and open source. Extraction uses Google Gemini, so you either paste your own Gemini API key (Google AI Studio offers a free tier) or use a private access link from the site owner.</p></details>
@@ -505,28 +556,55 @@
     const compact = n => n == null || isNaN(n) ? '—' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
     const tick = () => { $('r-utc').textContent = new Date().toISOString().slice(11, 19); };
     tick(); setInterval(tick, 1000);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // The embedded map (/ops?embed) loads the feeds once and reports the headline numbers here.
-    addEventListener('message', e => {
-      if (e.origin !== location.origin || e.data?.type !== 'fifi-stats') return;
-      const d = e.data;
-      if (d.incidentsOk) {
-        $('r-active').textContent = num(d.active);
-        $('r-acres').textContent = compact(d.acres);
-        $('r-pers').textContent = num(d.personnel);
-        const a = d.asOf || {};
-        const fmt = ms => new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-        $('r-updated').textContent = [a.inc && `incidents ${fmt(a.inc)}`, a.hot && `heat to ${fmt(a.hot)}`].filter(Boolean).join(' · ') || 'feeds loaded';
-      } else $('r-updated').textContent = 'incident feed unavailable';
-      $('r-hot').textContent = d.hotMeta ? compact(d.hotspots) : $('r-hot').textContent;
-      const h = d.hotMeta;
-      if (h) {
-        const sats = [...new Set((h.sources || []).filter(x => x.ok).map(x => x.name))].join(' + ');
-        const last = (d.asOf || {}).hot || (h.fetched ? h.fetched * 1000 : 0);
-        const when = last ? new Date(last).toISOString().slice(5, 16).replace('T', ' ') + ' UTC' : '';
-        $('source-line').innerHTML = `Sources: <a href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener">NIFC WFIGS current incidents</a> &amp; perimeters · <a href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener">NASA FIRMS</a> · VIIRS ${esc(sats)} (US, Alaska, Canada) · 24 h to ${esc(when)}${h.stale ? ' <span class="stale">· STALE</span>' : ''} · Open-Meteo wind`;
-      }
-    });
+    // ---- hero video: fade in over the still once its first frame is ready (none with reduced motion)
+    const v = $('sh-video');
+    if (reduce) v.remove();
+    else {
+      const show = () => v.classList.add('ready');
+      v.addEventListener('loadeddata', show, { once: true });
+      v.play().catch(() => {});
+      // The clip's last second crossfades into its first, so a plain loop never runs backwards.
+    }
+
+    // ---- entrance (one Web Animations sequence, ~1.9 s)
+    if (!reduce && Element.prototype.animate) {
+      const ease = 'cubic-bezier(.2,.7,.2,1)';
+      [...document.querySelectorAll('[data-in]')].forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 80 + i * 60, easing: ease, fill: 'backwards' }));
+      $('sh-badge').animate([{ opacity: 0, transform: 'scaleX(.2)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 420, easing: ease, fill: 'backwards' });
+      document.querySelectorAll('.sh-title .ln > span').forEach((el, i) => el.animate([{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 800, delay: 620 + i * 140, easing: ease, fill: 'backwards' }));
+      $('sh-sub').animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 1050, easing: ease, fill: 'backwards' });
+      document.querySelectorAll('.sh-btn').forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 1250 + i * 110, easing: ease, fill: 'backwards' }));
+    }
+
+    // ---- phone menu
+    const burger = $('sh-burger'), menu = $('sh-menu');
+    burger.addEventListener('click', () => { const open = menu.classList.toggle('open'); burger.setAttribute('aria-expanded', open); });
+    menu.addEventListener('click', e => { if (e.target.closest('a')) { menu.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); } });
+
+    // ---- live numbers, straight from the same feeds the map uses
+    const fmt = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const asOf = {};
+    const INC = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query?' + new URLSearchParams({
+      where: "IncidentTypeCategory = 'WF'", outFields: 'IncidentSize,PercentContained,TotalIncidentPersonnel,ModifiedOnDateTime_dt',
+      returnGeometry: 'false', resultRecordCount: '2000', f: 'json' });
+    const stamp = () => { $('r-updated').innerHTML = [asOf.inc && `Incidents ${fmt(asOf.inc)}`, asOf.hot && `Heat ${fmt(asOf.hot)}`].filter(Boolean).join('<br>') || 'feeds unavailable'; };
+    fetch(INC).then(r => r.json()).then(d => {
+      const open = (d.features || []).map(f => f.attributes).filter(a => !(a.PercentContained >= 100));
+      $('r-active').textContent = num(open.length);
+      $('r-acres').textContent = compact(open.reduce((s, a) => s + (a.IncidentSize || 0), 0));
+      $('r-pers').textContent = num(open.reduce((s, a) => s + (a.TotalIncidentPersonnel || 0), 0));
+      asOf.inc = Math.max(0, ...open.map(a => a.ModifiedOnDateTime_dt || 0)) || null; stamp();
+    }).catch(() => { $('r-active').textContent = 'n/a'; stamp(); });
+    fetch('/api/hotspots').then(r => r.json()).then(h => {
+      const pts = h.points || [];
+      $('r-hot').textContent = compact(pts.length);
+      let hi = 0; for (const p of pts) { const t = Date.parse(String(p[4]).replace(/T(\d{2})(\d{2})Z$/, 'T$1:$2:00Z')); if (t > hi) hi = t; }
+      asOf.hot = hi || (h.fetched ? h.fetched * 1000 : null); stamp();
+      const sats = [...new Set((h.sources || []).filter(x => x.ok).map(x => x.name))].join(' + ');
+      $('source-line').innerHTML = `Sources: <a href="https://data-nifc.opendata.arcgis.com/datasets/nifc::wfigs-current-interagency-fire-incident-locations" target="_blank" rel="noopener">NIFC WFIGS current incidents</a> · <a href="https://firms.modaps.eosdis.nasa.gov/map/" target="_blank" rel="noopener">NASA FIRMS</a> VIIRS ${esc(sats)}${h.stale ? ' <span class="stale">· STALE</span>' : ''}`;
+    }).catch(() => { $('r-hot').textContent = 'n/a'; stamp(); });
   })();
   </script>
 </body>

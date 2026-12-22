@@ -10,7 +10,7 @@ Upload photos, scans or PDFs of ICS-204 forms (typed or handwritten). Google Gem
 
 ## Live fire map (`/ops`)
 
-One map, built entirely from public, keyless feeds. It runs full-screen at `/ops`, and the landing page (`/`) embeds a compact copy of the same page (`/ops?embed`) whose headline numbers feed the hero counters, so the data loads once. Clicking a fire on the landing page shows its quick facts and a link into the full briefing.
+One map, built entirely from public, keyless feeds. It runs full-screen at `/ops`. The landing page (`/`) is a launch screen with three doors (live map, extract forms, Today) and pulls its live headline numbers straight from the same NIFC and NASA feeds.
 
 **Base layers**
 
@@ -379,7 +379,7 @@ Measured on four real ICS-204 photos (5–23 rows each). Prices are Google's pai
 
 | Action | Calls | Gemini calls |
 |---|---|---|
-| Open the landing page | 2 to NIFC (incidents, perimeters) + 1 to `/api/hotspots`, which asks NASA at most once every 15 minutes | 0 |
+| Open the landing page | 1 to NIFC (incidents) + 1 to `/api/hotspots`, which asks NASA at most once every 15 minutes | 0 |
 | Open an access link | 1 code check (`/api/access`) | 0 |
 | Add a PDF or whole IAP | Pages are sorted in the browser (built-in text, or Tesseract.js OCR for scans). Non-ICS-204 pages are never sent. | 0 |
 | Extract ICS-204 pages | 1 upload → 1 Gemini call per page. Pages go one at a time, so a visitor makes at most about 6 calls per minute. | **1 per page** |
@@ -521,7 +521,7 @@ Instead of `X-Gemini-Key`, a request can send `X-Access-Code` to use the owner's
 |---|---|
 | `app.py` | The server. Serves the pages and the API (`/api/extract`, `/api/access`, `/api/config`, `/api/hotspots`). Decides which API key to use, keeps uploads in memory (`InMemoryRequest`), turns Gemini errors into friendly messages, and relays NASA satellite data with a 15-minute cache. |
 | `ics204_extractor.py` | The "brain". The prompt and the ICS-204 JSON schema sent to Gemini, the model settings, Google's published prices (`PRICING`) for the usage and cost report, `flatten()` (one form → 33-column rows) and the staffing rules. |
-| `public/index.html` | Landing page: hero with live numbers, the embedded live map, IAP explainer, security section, FAQ. |
+| `public/index.html` | Landing page: animated hero with three buttons (live map, extract, Today), live numbers, IAP explainer, security section, FAQ. |
 | `public/ops.html` | The live fire map: layers, filters, your ICS-204s, wind, click-to-track briefings, NWS/radar/IR/lightning, 24 h replay. Runs full-screen at `/ops` and compact at `/ops?embed`. |
 | `public/extract.html` | The extractor: API key or access link, drag-and-drop upload, whole-IAP page detection (PDF.js + Tesseract.js) with a page picker, browser-side resizing, per-page progress and usage, review highlighting and filter, preview table, CSV download. |
 | `vercel.json` | Tells Vercel that `/extract` means `extract.html` (Vercel serves page files from its CDN). |
