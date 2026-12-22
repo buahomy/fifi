@@ -139,7 +139,7 @@
         <label class="lyr"><input type="checkbox" id="x-quake"><span class="sw" style="background:transparent;border:1.5px solid #a58cff;border-radius:50%"></span>Earthquakes (24 h) <kbd>Q</kbd><span class="meta" id="x-quake-meta"></span></label>
         <label class="lyr"><input type="checkbox" id="x-traffic"><span class="sw" style="background:linear-gradient(90deg,#34d07a,#ffc93c,#ff3b30)"></span>Traffic / roads <kbd>K</kbd><span class="meta" id="x-traffic-meta"></span></label>
         <label class="lyr"><input type="checkbox" id="x-cctv"><span class="sw" style="background:#39ff88"></span>Traffic cameras (CCTV) <kbd>C</kbd><span class="meta" id="x-cctv-meta"></span></label>
-        <p class="x-note" id="x-traffic-note">Military: adsb.lol. Quakes: USGS. Cameras: Caltrans, WSDOT, Oregon TripCheck, NYC DOT and Illinois DOT (Chicago), projected onto the ground; most California cameras play live video. Other feeds refresh once a minute.</p>
+        <p class="x-note" id="x-traffic-note">Military: adsb.lol. Quakes: USGS. Cameras: Caltrans, WSDOT, Oregon TripCheck, NYC DOT, Illinois DOT (Chicago) and the City of Austin, projected onto the ground; most California cameras play live video. Other feeds refresh once a minute.</p>
       </div>`);
     document.body.insertAdjacentHTML('beforeend', '<div class="x-vhud" id="x-vhud"></div><div class="x-reticle"></div><div class="g3d-credit" id="g3d-credit"></div>');
   }

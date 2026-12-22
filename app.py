@@ -349,7 +349,8 @@ def military():
 
 # ---------------------------------------------------------------------------------------------
 # Public traffic cameras (CCTV): Caltrans (California, 12 districts), WSDOT (Washington), ODOT TripCheck
-# (Oregon), NYC DOT (New York City) and IDOT Gateway (Illinois, including the Chicago expressways). Catalog cached 30 min. Stills refresh about once a minute; most Caltrans cameras also have a
+# (Oregon), NYC DOT (New York City), IDOT Gateway (Illinois, including the Chicago expressways) and the
+# City of Austin open data portal (Austin, Texas). Catalog cached 30 min. Stills refresh about once a minute; most Caltrans cameras also have a
 # live HLS video stream (wzmedia.dot.ca.gov, browser-playable), which the page plays directly.
 # Heading comes from each camera's listed direction (low confidence when it has none); the page lets
 # people calibrate heading, tilt, field of view, range and height.
@@ -360,7 +361,9 @@ NYCDOT_CCTV = "https://webcams.nyctmc.org/api/cameras"                          
 IDOT_CCTV = ("https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/TrafficCamerasTM_Public/FeatureServer/0/query"
              "?where=1%3D1&outFields=OBJECTID,CameraLocation,CameraDirection,SnapShot,TooOld,x,y&returnGeometry=false"
              "&orderByFields=OBJECTID&resultRecordCount=1000&resultOffset={off}&f=json")   # IDOT open data (Gateway)
-FRAME_HOSTS = {"cwwp2.dot.ca.gov", "images.wsdot.wa.gov", "tripcheck.com", "webcams.nyctmc.org", "cctv.travelmidwest.com", "www.lakecountypassage.com"}   # the only hosts the frame relay will fetch
+AUSTIN_CCTV = ("https://data.austintexas.gov/resource/b4k4-adkb.json?camera_status=TURNED_ON"
+               "&$select=camera_id,location_name,screenshot_address,location&$limit=5000")   # City of Austin open data
+FRAME_HOSTS = {"cwwp2.dot.ca.gov", "images.wsdot.wa.gov", "tripcheck.com", "webcams.nyctmc.org", "cctv.travelmidwest.com", "www.lakecountypassage.com", "cctv.austinmobility.io"}   # the only hosts the frame relay will fetch
 COMPASS = {"north": 0, "northbound": 0, "n": 0, "east": 90, "eastbound": 90, "e": 90, "south": 180, "southbound": 180, "s": 180,
            "west": 270, "westbound": 270, "w": 270}
 _cctv_cache = {"at": 0.0, "body": None}
@@ -370,7 +373,7 @@ def _cctv_catalog():
     if _cctv_cache["body"] is not None and time.time() - _cctv_cache["at"] < 1800:
         return _cctv_cache["body"]
     urls = ([CALTRANS_CCTV.format(d=d) for d in range(1, 13)] + [WSDOT_CCTV, ODOT_CCTV, NYCDOT_CCTV]
-            + [IDOT_CCTV.format(off=o) for o in range(0, 5000, 1000)])
+            + [IDOT_CCTV.format(off=o) for o in range(0, 5000, 1000)] + [AUSTIN_CCTV])
     with ThreadPoolExecutor(max_workers=8) as pool:
         texts = list(pool.map(lambda u: _download(u, timeout=30), urls))
     cams = []
@@ -427,7 +430,7 @@ def _cctv_catalog():
                              round(float(c["longitude"]), 5), None, "NYC DOT", url, 0, None, None])
         except (ValueError, TypeError):
             pass
-    for text in texts[15:]:   # Illinois, in pages of 1,000
+    for text in texts[15:20]:   # Illinois, in pages of 1,000
         if not text:
             continue
         try:
@@ -440,10 +443,21 @@ def _cctv_catalog():
                              round(float(a["x"]), 5), COMPASS.get(str(a.get("CameraDirection") or "").strip().lower()), "IDOT", url, 0, None, None])
         except (ValueError, TypeError):
             pass
+    if texts[20]:   # Austin
+        try:
+            for c in json.loads(texts[20]):
+                url = str(c.get("screenshot_address") or "")
+                pt = (c.get("location") or {}).get("coordinates") or []
+                if not url.startswith("https://cctv.austinmobility.io/image/") or len(pt) != 2:
+                    continue
+                cams.append([f"atx-{c.get('camera_id')}", str(c.get("location_name") or "Austin camera").strip(), round(float(pt[1]), 5),
+                             round(float(pt[0]), 5), None, "Austin", url, 0, None, None])
+        except (ValueError, TypeError):
+            pass
     if cams:
         _cctv_cache.update(at=time.time(), body={"count": len(cams), "fetched": int(time.time()),
             "fields": ["id", "name", "lat", "lon", "heading_deg", "provider", "image_url", "cors_ok", "elevation_m", "live_video_hls"], "cams": cams,
-            "sources": "Caltrans CWWP2, WSDOT Travel Center, ODOT TripCheck, NYC DOT webcams, IDOT Gateway (all public)"})
+            "sources": "Caltrans CWWP2, WSDOT Travel Center, ODOT TripCheck, NYC DOT webcams, IDOT Gateway, City of Austin open data (all public)"})
     return _cctv_cache["body"]
 
 
