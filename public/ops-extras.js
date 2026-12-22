@@ -849,11 +849,11 @@
       map.getSource('x-cctv-cov').setData(fc(feats));
     }
     function center() { const f = ops.tracked; if (f) { const c = f.geometry.coordinates; return [c[0], c[1]]; } const m = map.getCenter(); return [m.lng, m.lat]; }
-    function relist() {
+    function relist(fresh) {
       const [lon, lat] = center();
       for (const c of cams) c.d = distKm(lat, lon, c.lat, c.lon);
       list = cams.slice().sort((a, b) => a.d - b.d).slice(0, 80);
-      if (cur && !list.includes(cur)) list.unshift(cur);
+      if (cur && !fresh && !list.includes(cur)) list.unshift(cur);   // Nearest (fresh) ignores the camera you're on
       $('x-cc-sel').innerHTML = list.map(c => `<option value="${esc(c.id)}"${c === cur ? ' selected' : ''}>${esc(c.name)} · ${c.d < 10 ? c.d.toFixed(1) : Math.round(c.d)} km</option>`).join('');
     }
 
@@ -883,7 +883,7 @@
       $('x-cc').addEventListener('click', e => {
         const b = e.target.closest('button'); if (!b) return;
         const a = b.dataset.a, t = b.dataset.t, i = list.indexOf(cur);
-        if (a === 'nearest') { relist(); skips = 8; select(list[0], false, true); }
+        if (a === 'nearest') { relist(true); skips = 8; select(list[0], false, true); }
         else if (a === 'prev') select(list[(i - 1 + list.length) % list.length], false);
         else if (a === 'next') select(list[(i + 1) % list.length], false);
         else if (a === 'focus') focus();
@@ -1032,7 +1032,8 @@
         } catch { $('x-cctv-meta').textContent = 'unavailable'; $('x-cc-stat').textContent = 'Camera list unavailable'; return; }
       }
       $('x-cctv-meta').textContent = cams.length.toLocaleString();
-      $('x-cc-count').textContent = `${cams.length.toLocaleString()} cams · CA + WA`;
+      const REGION = { Caltrans: 'CA', WSDOT: 'WA', ODOT: 'OR', 'NYC DOT': 'NYC', IDOT: 'IL', Austin: 'Austin' };
+      $('x-cc-count').textContent = `${cams.length.toLocaleString()} cams · ${[...new Set(cams.map(c => REGION[c.p] || c.p))].join(' · ')}`;
       relist();
       if (!on) return;
       if (!cur) { skips = 8; select(list[0], false, true); } else { drawPoints(); if (!(live && cur.stream && startVideo(cur))) loadFrame(); }
